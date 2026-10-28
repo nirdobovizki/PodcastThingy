@@ -1,0 +1,76 @@
+package com.nbdtech.podcastthingy.ui.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+// Path data matches the icons on the design canvas (24x24 viewport).
+object AppIcons {
+
+    val Podcasts: ImageVector = strokeIcon(
+        "Podcasts",
+        1.8f,
+        "M5,3.5h4a1.5,1.5 0 0 1 1.5,1.5v4a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-4a1.5,1.5 0 0 1 1.5,-1.5z",
+        "M15,3.5h4a1.5,1.5 0 0 1 1.5,1.5v4a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-4a1.5,1.5 0 0 1 1.5,-1.5z",
+        "M5,13.5h4a1.5,1.5 0 0 1 1.5,1.5v4a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-4a1.5,1.5 0 0 1 1.5,-1.5z",
+        "M15,13.5h4a1.5,1.5 0 0 1 1.5,1.5v4a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-4a1.5,1.5 0 0 1 1.5,-1.5z",
+    )
+
+    val DownloadNow: ImageVector = strokeIcon(
+        "DownloadNow",
+        1.9f,
+        "M12,4v11M12,15L7.5,10.5M12,15L16.5,10.5M5,19.5h14",
+    )
+
+    val Settings: ImageVector = strokeIcon(
+        "Settings",
+        1.6f,
+        "M12,15.5a3.5,3.5 0 1 0 0,-7a3.5,3.5 0 0 0 0,7z",
+        "M19.4,13.5a7.5,7.5 0 0 0 0,-3l1.7,-1.3l-1.5,-2.6l-2,0.6a7.6,7.6 0 0 0 -2.6,-1.5l-0.3,-2.1h-3l-0.3,2.1a7.6,7.6 0 0 0 -2.6,1.5l-2,-0.6l-1.5,2.6L6,10.5a7.5,7.5 0 0 0 0,3l-1.7,1.3l1.5,2.6l2,-0.6c0.75,0.66 1.63,1.17 2.6,1.5l0.3,2.1h3l0.3,-2.1a7.6,7.6 0 0 0 2.6,-1.5l2,0.6l1.5,-2.6l-1.7,-1.3z",
+    )
+
+    val Back: ImageVector = strokeIcon("Back", 2f, "M15,5L7,12L15,19")
+
+    val Add: ImageVector = strokeIcon("Add", 2.4f, "M12,5v14M5,12h14")
+
+    val NotInterested: ImageVector = fillIcon(
+        "NotInterested",
+        "M3,5v14l7,-7z",
+        "M11,5v14l7,-7z",
+        "M19,5h2v14h-2z",
+    )
+
+    private fun strokeIcon(name: String, strokeWidth: Float, vararg paths: String): ImageVector {
+        val builder = newBuilder(name)
+        for (path in paths) {
+            builder.addPath(
+                pathData = addPathNodes(path),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = strokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return builder.build()
+    }
+
+    private fun fillIcon(name: String, vararg paths: String): ImageVector {
+        val builder = newBuilder(name)
+        for (path in paths) {
+            builder.addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))
+        }
+        return builder.build()
+    }
+
+    private fun newBuilder(name: String) = ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+}
