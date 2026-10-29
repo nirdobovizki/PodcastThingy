@@ -46,6 +46,7 @@ import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
 import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
 import com.nbdtech.podcastthingy.ui.opml.OpmlImportDialog
+import com.nbdtech.podcastthingy.ui.player.MiniPlayer
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
 import com.nbdtech.podcastthingy.ui.podcasts.PodcastsScreen
 import com.nbdtech.podcastthingy.ui.queue.QueueScreen
@@ -245,9 +246,18 @@ fun AppNavHost(
                 )
             }
         }
-        // The Player shows the banner at its top; every other screen shows it at the bottom.
+        // The Player shows the banner at its top; every other screen shows it at the bottom, above the mini player.
         if (currentEntry?.destination?.route != Routes.PLAYER) {
             downloadBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
+            val episode = playerEpisode
+            if (episode != null) {
+                MiniPlayer(
+                    item = episode,
+                    playback = playbackState,
+                    onOpenPlayer = { navController.popBackStack(Routes.PLAYER, inclusive = false) },
+                    onPlayPause = playback::playPause,
+                )
+            }
         }
     }
 }
