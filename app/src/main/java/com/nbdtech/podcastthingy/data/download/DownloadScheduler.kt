@@ -9,6 +9,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
 import androidx.work.workDataOf
+import com.nbdtech.podcastthingy.data.loudness.LoudnessWorker
 import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class DownloadScheduler(
     private companion object {
         const val WORK_NAME = "downloads"
         const val NIGHTLY_WORK_NAME = "nightly"
+        const val LOUDNESS_WORK_NAME = "loudness"
 
         // Marks full downloads, so a replacing request can tell it should update the feeds too.
         const val REFRESH_FEEDS_TAG = "refreshFeeds"
@@ -87,6 +89,20 @@ class DownloadScheduler(
         val request = OneTimeWorkRequestBuilder<NightlyWorker>().setInitialDelay(delay).build()
         val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         workManager.enqueueUniqueWork(NIGHTLY_WORK_NAME, policy, request)
+    }
+
+    /** Measures the loudness of downloaded episodes not measured yet, queued by DownloadRules.replaceMeasuring. */
+    suspend fun measureLoudness() {
+        val queued = workManager.getWorkInfosForUniqueWorkFlow(LOUDNESS_WORK_NAME).first().map { info ->
+            when {
+                info.state == WorkInfo.State.RUNNING -> QueuedRun.Status.RUNNING
+                info.state.isFinished -> QueuedRun.Status.FINISHED
+                else -> QueuedRun.Status.WAITING
+            }
+        }
+        val policy = if (DownloadRules.replaceMeasuring(queued)) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        val request = OneTimeWorkRequestBuilder<LoudnessWorker>().build()
+        workManager.enqueueUniqueWork(LOUDNESS_WORK_NAME, policy, request).await()
     }
 
     /** Stops the running download run and any queued after it. */

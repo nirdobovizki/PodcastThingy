@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
+import com.nbdtech.podcastthingy.ui.common.BackButton
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.common.EpisodeDownloadButton
@@ -59,9 +60,7 @@ fun EpisodeListScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxSize()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp)) {
-            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
-        }
+        BackButton(stringResource(R.string.back), onBack, Modifier.padding(top = 14.dp, bottom = 4.dp))
         if (podcast != null) {
             Header(podcast, episodes)
         }

@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [PodcastEntity::class, EpisodeEntity::class],
-    version = 7,
+    version = 8,
     autoMigrations = [
         // Version 2 adds the per-podcast error flags.
         AutoMigration(from = 1, to = 2),
@@ -22,6 +22,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 5, to = 6),
         // Version 7 adds when an episode was played.
         AutoMigration(from = 6, to = 7),
+        // Version 8 adds the measured loudness.
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

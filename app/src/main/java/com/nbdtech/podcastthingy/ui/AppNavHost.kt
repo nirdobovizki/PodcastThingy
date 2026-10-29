@@ -2,6 +2,9 @@ package com.nbdtech.podcastthingy.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -27,7 +30,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nbdtech.podcastthingy.BuildConfig
@@ -106,7 +108,6 @@ fun AppNavHost(
     val podcasts by repository.podcastList.collectAsState(initial = emptyList())
     val queue by repository.queue.collectAsState(initial = emptyList())
     val downloadProgress by downloadScheduler.progress.collectAsState(initial = null)
-    val currentEntry by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showingWifiWarning by remember { mutableStateOf(false) }
@@ -187,8 +188,32 @@ fun AppNavHost(
         )
     }
 
+    // The Player shows the banner at its top; every other screen shows it at the bottom, above the mini player. They're
+    // part of each screen, so they come and go in the same frame as the screen: the Player never shrinks for them.
+    val bottomBar: @Composable () -> Unit = {
+        downloadBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
+        val episode = playerEpisode
+        if (episode != null) {
+            MiniPlayer(
+                item = episode,
+                playback = playbackState,
+                onOpenPlayer = { navController.popBackStack(Routes.PLAYER, inclusive = false) },
+                onPlayPause = playback::playPause,
+            )
+        }
+    }
+
     Column(modifier = modifier) {
-        NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = Modifier.weight(1f)) {
+        // Screens switch at once, without a cross-fade that would show both the Player and the mini player.
+        NavHost(
+            navController = navController,
+            startDestination = Routes.PLAYER,
+            modifier = Modifier.weight(1f),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) {
             composable(Routes.PLAYER) {
                 PlayerScreen(
                     queueCount = queue.size,
@@ -212,23 +237,29 @@ fun AppNavHost(
                     onNotInterested = playback::notInterested,
                     onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
                     onPause = playback::pause,
+                    // TEMP gain badge.
+                    normalizeVolume = settings.normalizeVolume,
                 )
             }
             composable(Routes.PODCASTS) {
-                PodcastsScreen(
-                    podcasts = podcasts,
-                    onBack = goBack,
-                    onDownloadNow = downloadNow,
-                    onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
-                    onOpenEpisodeList = { podcastId ->
-                        navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
-                    },
-                    onSkipQueued = { podcastId -> scope.launch { repository.skipQueuedEpisodes(podcastId) } },
-                    onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
-                )
+                WithBottomBar(bottomBar) {
+                    PodcastsScreen(
+                        podcasts = podcasts,
+                        onBack = goBack,
+                        onDownloadNow = downloadNow,
+                        onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
+                        onOpenEpisodeList = { podcastId ->
+                            navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
+                        },
+                        onSkipQueued = { podcastId -> scope.launch { repository.skipQueuedEpisodes(podcastId) } },
+                        onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
+                    )
+                }
             }
             composable(Routes.SEARCH) {
-                SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
+                WithBottomBar(bottomBar) {
+                    SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
+                }
             }
             composable(
                 Routes.EPISODE_LIST,
@@ -241,58 +272,60 @@ fun AppNavHost(
                     .collectAsState(initial = emptyList())
                 // Refresh the cover in the background; the screen shows the saved one until the new one is in.
                 LaunchedEffect(podcastId) { repository.refreshPodcastCover(podcastId) }
-                EpisodeListScreen(
-                    podcast = podcast,
-                    episodes = episodes,
-                    onBack = goBack,
-                    onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
-                    // Same as removing it from the Queue: it's marked as played.
-                    onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
-                    onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
-                    onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
-                )
+                WithBottomBar(bottomBar) {
+                    EpisodeListScreen(
+                        podcast = podcast,
+                        episodes = episodes,
+                        onBack = goBack,
+                        onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
+                        // Same as removing it from the Queue: it's marked as played.
+                        onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
+                        onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
+                        onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
+                    )
+                }
             }
             composable(Routes.QUEUE) {
-                QueueScreen(
-                    queue = queue,
-                    onBack = goBack,
-                    onDownloadNow = downloadNow,
-                    onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
-                    onUndoRemove = { episodeId -> scope.launch { repository.restoreToQueue(episodeId) } },
-                    // Playing from the Queue stays on the Queue.
-                    onPlay = playback::play,
-                )
+                WithBottomBar(bottomBar) {
+                    QueueScreen(
+                        queue = queue,
+                        onBack = goBack,
+                        onDownloadNow = downloadNow,
+                        onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
+                        onUndoRemove = { episodeId -> scope.launch { repository.restoreToQueue(episodeId) } },
+                        // Playing from the Queue stays on the Queue.
+                        onPlay = playback::play,
+                    )
+                }
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    settings = settings,
-                    onBack = goBack,
-                    onUpdate = { change -> scope.launch { settingsPrefs.update(change) } },
-                    onNightlyTimeChange = { hour, minute ->
-                        scope.launch {
-                            settingsPrefs.update { it.copy(nightlyHour = hour, nightlyMinute = minute) }
-                            downloadScheduler.scheduleNightly(replace = true)
-                        }
-                    },
-                    onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
-                    onExportOpml = { exportingOpml = true },
-                    onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
-                )
+                WithBottomBar(bottomBar) {
+                    SettingsScreen(
+                        settings = settings,
+                        onBack = goBack,
+                        onUpdate = { change -> scope.launch { settingsPrefs.update(change) } },
+                        onNightlyTimeChange = { hour, minute ->
+                            scope.launch {
+                                settingsPrefs.update { it.copy(nightlyHour = hour, nightlyMinute = minute) }
+                                downloadScheduler.scheduleNightly(replace = true)
+                            }
+                        },
+                        onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
+                        onExportOpml = { exportingOpml = true },
+                        onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
+                    )
+                }
             }
         }
-        // The Player shows the banner at its top; every other screen shows it at the bottom, above the mini player.
-        if (currentEntry?.destination?.route != Routes.PLAYER) {
-            downloadBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
-            val episode = playerEpisode
-            if (episode != null) {
-                MiniPlayer(
-                    item = episode,
-                    playback = playbackState,
-                    onOpenPlayer = { navController.popBackStack(Routes.PLAYER, inclusive = false) },
-                    onPlayPause = playback::playPause,
-                )
-            }
-        }
+    }
+}
+
+/** A screen other than the Player, with [bottomBar] (the download banner and mini player) under it. */
+@Composable
+private fun WithBottomBar(bottomBar: @Composable () -> Unit, screen: @Composable () -> Unit) {
+    Column {
+        Box(modifier = Modifier.weight(1f)) { screen() }
+        bottomBar()
     }
 }
 

@@ -67,6 +67,12 @@ object DownloadRules {
         val waitingFullDownload = queued.any { it.status == QueuedRun.Status.WAITING && it.refreshFeeds }
         return QueueRequest(append = false, refreshFeeds = refreshFeeds || waitingFullDownload)
     }
+
+    /**
+     * Whether a request to measure loudness replaces the queued measuring run. One going is kept: it picks up newly
+     * downloaded episodes itself. One waiting is replaced, for the same reason as a waiting download run.
+     */
+    fun replaceMeasuring(queued: List<QueuedRun.Status>): Boolean = QueuedRun.Status.RUNNING !in queued
 }
 
 /** A download run already in the queue. */

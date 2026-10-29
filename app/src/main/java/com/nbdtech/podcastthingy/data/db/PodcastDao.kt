@@ -139,8 +139,25 @@ abstract class PodcastDao {
     )
     abstract suspend fun requestDownloads(episodeIds: List<Long>)
 
-    @Query("UPDATE episodes SET filePath = :filePath, downloadRequested = 0, downloadFailed = 0 WHERE id = :episodeId")
+    /** A newly downloaded file is measured again for Normalize volume. */
+    @Query(
+        """UPDATE episodes SET filePath = :filePath, downloadRequested = 0, downloadFailed = 0, loudnessLufs = NULL,
+           loudnessFailed = 0 WHERE id = :episodeId""",
+    )
     abstract suspend fun setDownloaded(episodeId: Long, filePath: String)
+
+    /** The next downloaded episode whose loudness isn't measured yet; ones still to be played first, newest first. */
+    @Query(
+        """SELECT * FROM episodes WHERE filePath IS NOT NULL AND loudnessLufs IS NULL AND loudnessFailed = 0
+           ORDER BY played, publishedAt DESC LIMIT 1""",
+    )
+    abstract suspend fun nextUnmeasuredEpisode(): EpisodeEntity?
+
+    @Query("UPDATE episodes SET loudnessLufs = :loudnessLufs WHERE id = :episodeId")
+    abstract suspend fun setLoudness(episodeId: Long, loudnessLufs: Double)
+
+    @Query("UPDATE episodes SET loudnessFailed = 1 WHERE id = :episodeId")
+    abstract suspend fun setLoudnessFailed(episodeId: Long)
 
     @Query("UPDATE episodes SET downloadFailed = 1 WHERE id = :episodeId")
     abstract suspend fun setEpisodeDownloadFailed(episodeId: Long)

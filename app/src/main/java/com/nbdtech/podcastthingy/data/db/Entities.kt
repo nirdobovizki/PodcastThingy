@@ -78,4 +78,8 @@ data class EpisodeEntity(
     @ColumnInfo(defaultValue = "0") val downloadFailed: Boolean = false,
     /** When it was marked as played, or null when not played; played episodes kept on the device go by this. */
     val playedAt: Long? = null,
+    /** The downloaded file's loudness in LUFS, for Normalize volume; null until it's measured. */
+    val loudnessLufs: Double? = null,
+    /** Measuring the downloaded file failed (it can't be decoded, or it's silent); it isn't tried again. */
+    @ColumnInfo(defaultValue = "0") val loudnessFailed: Boolean = false,
 )

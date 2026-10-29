@@ -11,6 +11,7 @@ import com.nbdtech.podcastthingy.data.download.DebugOverrides
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.DownloadStarter
 import com.nbdtech.podcastthingy.data.download.PlayedEpisode
+import com.nbdtech.podcastthingy.data.loudness.EpisodeLoudness
 import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
@@ -431,6 +432,38 @@ class PodcastRepository(
                 episode.coverPath?.let { File(it).delete() }
             }
             dao.clearDownload(episode.id)
+        }
+    }
+
+    /**
+     * Measures the loudness of every downloaded episode not measured yet, one at a time, for Normalize volume.
+     * Episodes downloaded meanwhile are measured too. A file that can't be measured (unreadable, not audio, or
+     * silent) is marked and skipped after. When the platform decoder fails, which can be temporary, measuring stops
+     * and the episode is tried again next time.
+     */
+    suspend fun measureLoudness() {
+        while (true) {
+            val episode = dao.nextUnmeasuredEpisode() ?: return
+            val filePath = episode.filePath
+            val loudness = if (filePath == null) {
+                null
+            } else {
+                try {
+                    withContext(Dispatchers.Default) { EpisodeLoudness.measure(File(filePath)) }
+                } catch (e: CancellationException) {
+                    // CancellationException is an IllegalStateException; it mustn't count as a decoder failure.
+                    throw e
+                } catch (e: IOException) {
+                    null
+                } catch (e: IllegalStateException) {
+                    // The platform decoder failed; stop, and try this episode again next time.
+                    return
+                } catch (e: IllegalArgumentException) {
+                    // No decoder for this kind of audio.
+                    null
+                }
+            }
+            if (loudness != null) dao.setLoudness(episode.id, loudness) else dao.setLoudnessFailed(episode.id)
         }
     }
 

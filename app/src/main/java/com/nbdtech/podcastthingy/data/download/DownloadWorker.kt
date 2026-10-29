@@ -67,6 +67,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 now = System.currentTimeMillis(),
             )
             if (result != null) {
+                // Nothing new, but episodes already on the device may not be measured yet.
+                app.downloadScheduler.measureLoudness()
                 if (nightly) {
                     nightlyPrefs.setOutcome(
                         NightlyOutcome.afterRun(stoppedForStorage = false, failedEpisodes = 0, feedCount, failedFeeds),
@@ -101,6 +103,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (!downloaded) failedEpisodes++
             done++
         }
+        app.downloadScheduler.measureLoudness()
         if (nightly) {
             nightlyPrefs.setOutcome(NightlyOutcome.afterRun(stoppedForStorage, failedEpisodes, feedCount, failedFeeds))
         }

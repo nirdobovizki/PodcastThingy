@@ -24,6 +24,8 @@ data class PlaybackState(
     val isPlaying: Boolean,
     val positionMs: Long,
     val durationMs: Long,
+    // TEMP gain badge: the loaded episode's loudness as the player service got it. Remove after testing step 13.
+    val loudnessLufs: Double? = null,
 )
 
 // The UI's link to PlaybackService, through a media controller. Connect while the app is visible.
@@ -160,6 +162,10 @@ class PlaybackConnection(
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition,
             durationMs = if (duration == C.TIME_UNSET) 0 else duration,
+            // TEMP gain badge.
+            loudnessLufs = player.currentMediaItem?.mediaMetadata?.extras
+                ?.takeIf { it.containsKey(Normalization.LOUDNESS_EXTRA) }
+                ?.getDouble(Normalization.LOUDNESS_EXTRA),
         )
     }
 }

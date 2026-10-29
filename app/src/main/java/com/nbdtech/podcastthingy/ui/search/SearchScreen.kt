@@ -50,6 +50,7 @@ import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.search.SearchResult
+import com.nbdtech.podcastthingy.ui.common.BackButton
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.EpisodeDownloadButton
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
@@ -218,9 +219,7 @@ private fun DetailView(
     val result = detail.result
     val feed = detail.feed
     Column(modifier = Modifier.fillMaxSize()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp)) {
-            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back_to_results))
-        }
+        BackButton(stringResource(R.string.back_to_results), onBack, Modifier.padding(top = 14.dp, bottom = 4.dp))
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             item {
                 Row(modifier = Modifier.padding(start = 24.dp, end = 20.dp, top = 4.dp)) {

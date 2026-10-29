@@ -2,7 +2,9 @@ package com.nbdtech.podcastthingy.data.download
 
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadRulesTest {
@@ -101,5 +103,22 @@ class DownloadRulesTest {
     @Test
     fun finishedFullDownloadDoesNotMakeTheNextOneUpdateFeeds() {
         assertEquals(QueueRequest(append = false, refreshFeeds = false), DownloadRules.queueRequest(listOf(finishedFull), false))
+    }
+
+    @Test
+    fun measuringGoingOnIsKept() {
+        assertFalse(DownloadRules.replaceMeasuring(listOf(QueuedRun.Status.RUNNING)))
+    }
+
+    @Test
+    fun measuringWaitingToRetryIsReplaced() {
+        // A measuring run stopped by the app being killed waits longer after each stop; a new request starts now.
+        assertTrue(DownloadRules.replaceMeasuring(listOf(QueuedRun.Status.WAITING)))
+    }
+
+    @Test
+    fun measuringWithNothingQueuedStartsNow() {
+        assertTrue(DownloadRules.replaceMeasuring(emptyList()))
+        assertTrue(DownloadRules.replaceMeasuring(listOf(QueuedRun.Status.FINISHED)))
     }
 }

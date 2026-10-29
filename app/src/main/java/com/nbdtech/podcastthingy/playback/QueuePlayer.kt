@@ -1,6 +1,7 @@
 package com.nbdtech.podcastthingy.playback
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -66,10 +67,14 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
     private fun mediaItem(item: QueueEpisode): MediaItem? {
         val episode = item.episode
         val filePath = episode.filePath ?: return null
+        // The playback service sets the volume from it, for Normalize volume.
+        val extras = Bundle()
+        episode.loudnessLufs?.let { extras.putDouble(Normalization.LOUDNESS_EXTRA, it) }
         val metadata = MediaMetadata.Builder()
             .setTitle(episode.title)
             .setArtist(item.podcastTitle)
             .setArtworkUri(coverUri(item))
+            .setExtras(extras)
             .build()
         return MediaItem.Builder()
             .setMediaId(episode.id.toString())

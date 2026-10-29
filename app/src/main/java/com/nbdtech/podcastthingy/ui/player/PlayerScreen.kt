@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -29,17 +32,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import com.nbdtech.podcastthingy.playback.Normalization
 import com.nbdtech.podcastthingy.playback.PlaybackRules
 import com.nbdtech.podcastthingy.playback.PlaybackState
 import com.nbdtech.podcastthingy.ui.common.CoverArt
@@ -52,6 +59,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
+import kotlin.math.log10
 import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 
 private const val MILLIS_PER_SECOND = 1000L
@@ -88,6 +97,8 @@ fun PlayerScreen(
     onNotInterested: (episodeId: Long) -> Unit,
     onDownloadAgain: (episodeId: Long) -> Unit,
     onPause: () -> Unit,
+    // TEMP gain badge.
+    normalizeVolume: Boolean,
 ) {
     // Checked again with every position update, so a file deleted while it plays is noticed.
     val filePath = episode?.episode?.filePath
@@ -113,13 +124,27 @@ fun PlayerScreen(
                     coverModel(it.episode.coverPath, artworkUrl = null)
                         ?: coverModel(it.podcastCoverPath, it.podcastArtworkUrl)
                 }
-                CoverArt(
-                    cover,
-                    size = minOf(maxWidth, maxHeight),
-                    cornerRadius = 24.dp,
-                    // Dimmed while the episode can't play.
-                    modifier = Modifier.alpha(if (fileMissing) MISSING_FILE_COVER_ALPHA else 1f),
-                )
+                // TEMP gain badge: the Box, the badge and coverSize go after testing step 13.
+                val coverSize = minOf(maxWidth, maxHeight)
+                Box {
+                    CoverArt(
+                        cover,
+                        size = coverSize,
+                        cornerRadius = 24.dp,
+                        // Dimmed while the episode can't play.
+                        modifier = Modifier.alpha(if (fileMissing) MISSING_FILE_COVER_ALPHA else 1f),
+                    )
+                    if (episode != null) {
+                        TempGainBadge(
+                            loaded = playback.episodeId == episode.episode.id,
+                            loudnessLufs = playback.loudnessLufs,
+                            normalizeVolume = normalizeVolume,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp),
+                        )
+                    }
+                }
             }
             downloadBanner(
                 Modifier
@@ -425,29 +450,78 @@ private fun PlayerTopBar(
     onOpenSettings: () -> Unit,
 ) {
     val iconColor = MaterialTheme.colorScheme.onBackground
+    // TEMP: 40 dp bar, and icon sizes that make each drawn shape (with its stroke) 24.5 dp tall, like the queue icon.
+    // Tap areas: podcasts and settings reach the screen edges; download, queue and settings are spaced 1.5 times
+    // further apart than before (settings didn't move) and their tap areas meet halfway between the drawn shapes;
+    // download's reaches 10 dp further left and podcasts' 10 dp further right. Widths and icon centers are in dp
+    // from each tap area's left edge.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
+            .height(40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onOpenPodcasts) {
-            Icon(AppIcons.Podcasts, stringResource(R.string.podcasts), Modifier.size(26.dp))
+        TempBarButton(width = 62.dp, iconCenter = 32.dp, onClick = onOpenPodcasts) {
+            Icon(AppIcons.Podcasts, stringResource(R.string.podcasts), Modifier.size(31.3.dp))
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onDownloadNow) {
-            Icon(AppIcons.DownloadNow, stringResource(R.string.download_now), Modifier.size(26.dp))
+        TempBarButton(width = 50.1.dp, iconCenter = 30.05.dp, onClick = onDownloadNow) {
+            Icon(AppIcons.DownloadNow, stringResource(R.string.download_now), Modifier.size(33.8.dp))
         }
         val queueLabel = stringResource(R.string.queue_with_count, queueCount)
-        IconButton(onClick = onOpenQueue) {
+        TempBarButton(width = 50.9.dp, iconCenter = 25.85.dp, onClick = onOpenQueue) {
             QueueCountIcon(
                 count = queueCount,
                 color = iconColor,
                 modifier = Modifier.clearAndSetSemantics { contentDescription = queueLabel },
             )
         }
-        IconButton(onClick = onOpenSettings) {
-            Icon(AppIcons.Settings, stringResource(R.string.settings), Modifier.size(26.dp))
+        TempBarButton(width = 52.3.dp, iconCenter = 20.3.dp, onClick = onOpenSettings) {
+            Icon(AppIcons.Settings, stringResource(R.string.settings), Modifier.size(27.6.dp))
         }
     }
+}
+
+// TEMP: a top bar button whose tap area is [width] wide, with the icon centered at [iconCenter].
+@Composable
+private fun TempBarButton(width: Dp, iconCenter: Dp, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .fillMaxHeight()
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = iconCenter - TEMP_ICON_SLOT / 2)
+                .width(TEMP_ICON_SLOT),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon()
+        }
+    }
+}
+
+private val TEMP_ICON_SLOT = 40.dp
+
+// TEMP gain badge, to check Normalize volume by ear against the numbers. Remove after testing step 13.
+@Composable
+private fun TempGainBadge(loaded: Boolean, loudnessLufs: Double?, normalizeVolume: Boolean, modifier: Modifier) {
+    val gainDb = 20 * log10(Normalization.gain(loudnessLufs, normalizeVolume).toDouble())
+    val text = when {
+        !loaded -> "Not loaded"
+        !normalizeVolume -> "Normalize off · 0 dB"
+        loudnessLufs == null -> "Not measured · 0 dB"
+        else -> String.format(Locale.ROOT, "%+.1f dB · %.1f LUFS", gainDb, loudnessLufs)
+    }
+    Text(
+        text = text,
+        color = Color.White,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }

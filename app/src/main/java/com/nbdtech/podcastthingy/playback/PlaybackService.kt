@@ -2,9 +2,12 @@ package com.nbdtech.podcastthingy.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -31,7 +34,11 @@ class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
     private var session: MediaSession? = null
     private var savePositionJob: Job? = null
+    private val normalizer = NormalizingAudioProcessor()
+    private var normalizeVolume = false
 
+    // Adding the normalizer to the player's audio pipeline uses Media3's unstable API.
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val app = application as PodcastThingyApp
@@ -39,7 +46,7 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
             .build()
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, NormalizingRenderersFactory(this, normalizer))
             // Handling audio focus pauses playback for phone calls and other apps' audio.
             .setAudioAttributes(speechAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -47,7 +54,17 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SEEK_FORWARD_MILLIS)
             .build()
         scope.launch { player.setPlaybackSpeed(app.playbackPrefs.speed.first()) }
+        scope.launch {
+            app.settingsPrefs.settings.collect { settings ->
+                normalizeVolume = settings.normalizeVolume
+                updateGain(player.currentMediaItem)
+            }
+        }
         player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                updateGain(mediaItem)
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 savePosition(player)
                 if (isPlaying) startSavingPosition(player) else savePositionJob?.cancel()
@@ -94,6 +111,17 @@ class PlaybackService : MediaSessionService() {
         session = null
         scope.cancel()
         super.onDestroy()
+    }
+
+    // The episode's measured loudness comes with it from QueuePlayer.
+    private fun updateGain(mediaItem: MediaItem?) {
+        val extras = mediaItem?.mediaMetadata?.extras
+        val loudness = if (extras != null && extras.containsKey(Normalization.LOUDNESS_EXTRA)) {
+            extras.getDouble(Normalization.LOUDNESS_EXTRA)
+        } else {
+            null
+        }
+        normalizer.gain = Normalization.gain(loudness, normalizeVolume)
     }
 
     private fun startSavingPosition(player: Player) {
