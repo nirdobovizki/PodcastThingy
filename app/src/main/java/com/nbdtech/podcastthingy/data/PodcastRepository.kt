@@ -195,8 +195,11 @@ class PodcastRepository(
 
     suspend fun podcastTitle(podcastId: Long): String = dao.podcastById(podcastId)?.title ?: ""
 
-    /** Stores new episodes from the podcast's feed and marks them for download; records whether the update failed. */
-    suspend fun refreshFeed(podcast: PodcastEntity) {
+    /**
+     * Stores new episodes from the podcast's feed and marks them for download; records whether the update failed.
+     * Returns false when it failed.
+     */
+    suspend fun refreshFeed(podcast: PodcastEntity): Boolean {
         val feed = try {
             fetchFeed(podcast.feedUrl)
         } catch (e: IOException) {
@@ -209,10 +212,11 @@ class PodcastRepository(
         }
         if (feed == null) {
             dao.setFeedUpdateFailed(podcast.id, true)
-            return
+            return false
         }
         dao.addRefreshedEpisodes(podcast.id, feed.episodes.map { episodeEntity(it) })
         dao.setFeedUpdateFailed(podcast.id, false)
+        return true
     }
 
     /**

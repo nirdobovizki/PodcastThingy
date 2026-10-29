@@ -32,6 +32,16 @@ class DownloadScheduler(context: Context) : DownloadStarter {
         running?.let { DownloadProgress.fromData(it.progress) }
     }
 
+    /**
+     * How the latest full download ended when it found nothing to download, or null. Stays until a newer run
+     * replaces it; the banner decides how long to show it.
+     */
+    val lastResult: Flow<DownloadResult?> = workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME).map { infos ->
+        infos.filter { it.state == WorkInfo.State.SUCCEEDED }
+            .mapNotNull { DownloadResult.fromData(it.outputData) }
+            .maxByOrNull { it.finishedAt }
+    }
+
     /** Downloads the requested episodes. */
     override fun startDownloads() {
         enqueue(refreshFeeds = false)

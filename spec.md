@@ -170,6 +170,7 @@ Contains all configurable values plus OPML import/export.
 - While the app is open and a download is in progress, a progress banner is shown: on the Player at the top, below the button bar, over the top of the cover; on other screens at the bottom, above the mini player.
 - The banner reads "Updating feed X of Y" with the podcast name below it while feeds are checked (only during a full download), or "Downloading X of Y · Podcast" with the episode name below it while episodes download; then the progress bar, then the percentage and a Cancel link.
 - Cancel asks "Do you want to cancel all downloads?"; confirming stops all downloads immediately, deletes the partly downloaded episode and clears every pending download.
+- A full download updates all feeds first, then downloads the episodes. If it then finds nothing to download, the banner reads "No new episodes" ("Download error" if no feed could be updated), with a blank second line, the bar and percentage at 100% and a Close link in place of Cancel; Close hides the banner, and it hides itself after 5 seconds.
 
 **Storage management:**
 

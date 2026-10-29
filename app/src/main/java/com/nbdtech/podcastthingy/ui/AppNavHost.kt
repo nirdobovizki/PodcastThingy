@@ -9,11 +9,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +38,7 @@ import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.ui.common.DownloadBanner
+import com.nbdtech.podcastthingy.ui.common.DownloadResultBanner
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
 import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
@@ -46,6 +50,7 @@ import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
 import com.nbdtech.podcastthingy.ui.settings.SettingsPlaceholderScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -62,6 +67,8 @@ object Routes {
 private const val PODCAST_ID_ARGUMENT = "podcastId"
 
 private const val ANY_FILE_TYPE = "*/*"
+
+private const val RESULT_BANNER_MILLIS = 5_000L
 
 // Back from every screen returns to the Player, except Search and the Episode List, which return to Podcasts.
 private fun NavController.openOverPlayer(route: String) {
@@ -88,7 +95,26 @@ fun AppNavHost(
     val scope = rememberCoroutineScope()
     var showingWifiWarning by remember { mutableStateOf(false) }
     var confirmingCancelDownloads by remember { mutableStateOf(false) }
-    val cancelDownloads = { confirmingCancelDownloads = true }
+    // "No new episodes" / "Download error" shows for a few seconds after a full download, unless closed sooner.
+    val lastDownloadResult by downloadScheduler.lastResult.collectAsState(initial = null)
+    var closedResultAt by rememberSaveable { mutableLongStateOf(0L) }
+    val downloadResult = lastDownloadResult?.takeIf {
+        it.finishedAt != closedResultAt && System.currentTimeMillis() - it.finishedAt < RESULT_BANNER_MILLIS
+    }
+    LaunchedEffect(downloadResult) {
+        val result = downloadResult ?: return@LaunchedEffect
+        delay(RESULT_BANNER_MILLIS - (System.currentTimeMillis() - result.finishedAt))
+        closedResultAt = result.finishedAt
+    }
+    val downloadBanner: @Composable (Modifier) -> Unit = { bannerModifier ->
+        val progress = downloadProgress
+        val result = downloadResult
+        if (progress != null) {
+            DownloadBanner(progress, onCancel = { confirmingCancelDownloads = true }, bannerModifier)
+        } else if (result != null) {
+            DownloadResultBanner(result, onClose = { closedResultAt = result.finishedAt }, bannerModifier)
+        }
+    }
     // Download now warns first when it would use mobile data.
     val downloadNow = {
         if (isOnWifi(context)) downloadScheduler.refreshAndDownload() else showingWifiWarning = true
@@ -135,8 +161,7 @@ fun AppNavHost(
             composable(Routes.PLAYER) {
                 PlayerScreen(
                     queueCount = queue.size,
-                    downloadProgress = downloadProgress,
-                    onCancelDownloads = cancelDownloads,
+                    downloadBanner = downloadBanner,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
                     onDownloadNow = downloadNow,
                     onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
@@ -196,9 +221,8 @@ fun AppNavHost(
             }
         }
         // The Player shows the banner at its top; every other screen shows it at the bottom.
-        val progress = downloadProgress
-        if (progress != null && currentEntry?.destination?.route != Routes.PLAYER) {
-            DownloadBanner(progress, cancelDownloads, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
+        if (currentEntry?.destination?.route != Routes.PLAYER) {
+            downloadBanner(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
         }
     }
 }

@@ -30,13 +30,22 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // Android may refuse a foreground service started from the background; download anyway.
         }
 
+        // A full download updates every feed first, then downloads.
         if (inputData.getBoolean(KEY_REFRESH_FEEDS, false)) {
             repository.clearEpisodeDownloadFailures()
             val podcasts = repository.subscribedPodcasts()
+            var failedFeeds = 0
             podcasts.forEachIndexed { index, podcast ->
                 setProgress(DownloadProgress(true, index + 1, podcasts.size, podcast.title, "", null).toData())
-                repository.refreshFeed(podcast)
+                if (!repository.refreshFeed(podcast)) failedFeeds++
             }
+            val result = DownloadResult.afterFeedUpdate(
+                feedCount = podcasts.size,
+                failedFeeds = failedFeeds,
+                pendingDownloads = repository.pendingDownloadCount(),
+                now = System.currentTimeMillis(),
+            )
+            if (result != null) return Result.success(result.toData())
         }
 
         var done = 0

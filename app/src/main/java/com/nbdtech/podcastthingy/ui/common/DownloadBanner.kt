@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.download.DownloadProgress
+import com.nbdtech.podcastthingy.data.download.DownloadResult
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.BannerBackground
 import com.nbdtech.podcastthingy.ui.theme.BannerTrack
@@ -37,7 +38,6 @@ private const val FULL_PERCENT = 100
  */
 @Composable
 fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     val title: String
     val detail: String
     if (progress.checkingFeeds) {
@@ -49,6 +49,30 @@ fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: M
     }
     // While updating feeds, the bar and percent show feeds done so far.
     val percent = if (progress.checkingFeeds) (progress.current - 1) * FULL_PERCENT / progress.total else progress.percent
+    BannerLayout(title, detail, percent, stringResource(R.string.cancel), onCancel, modifier)
+}
+
+/**
+ * Shown, in place of the progress banner, when a full download found nothing to download: "No new episodes", or
+ * "Download error" when no feed could be updated. The bar is full; Close replaces Cancel.
+ */
+@Composable
+fun DownloadResultBanner(result: DownloadResult, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val title = stringResource(if (result.feedsFailed) R.string.banner_download_error else R.string.banner_no_new_episodes)
+    BannerLayout(title, detail = "", FULL_PERCENT, stringResource(R.string.close), onClose, modifier)
+}
+
+/** [percent] null shows a moving bar, for downloads of unknown size. */
+@Composable
+private fun BannerLayout(
+    title: String,
+    detail: String,
+    percent: Int?,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -103,13 +127,8 @@ fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: M
                 Text(stringResource(R.string.banner_percent, percent), color = colors.onSurfaceVariant, fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text(
-                    stringResource(R.string.cancel),
-                    color = colors.primary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(actionLabel, color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

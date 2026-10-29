@@ -18,18 +18,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.nbdtech.podcastthingy.R
-import com.nbdtech.podcastthingy.data.download.DownloadProgress
-import com.nbdtech.podcastthingy.ui.common.DownloadBanner
 import com.nbdtech.podcastthingy.ui.common.PlaceholderMessage
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 
-/** [downloadProgress] is null when nothing is downloading. */
+/** [downloadBanner] draws the download banner, if one is showing, with the modifier it's given. */
 @Composable
 fun PlayerScreen(
     queueCount: Int,
-    downloadProgress: DownloadProgress?,
-    onCancelDownloads: () -> Unit,
+    downloadBanner: @Composable (Modifier) -> Unit,
     onOpenPodcasts: () -> Unit,
     onDownloadNow: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -38,9 +35,7 @@ fun PlayerScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         PlayerTopBar(queueCount, onOpenPodcasts, onDownloadNow, onOpenQueue, onOpenSettings)
         // On the Player the banner sits at the top, below the button bar.
-        if (downloadProgress != null) {
-            DownloadBanner(downloadProgress, onCancelDownloads, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        }
+        downloadBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         PlaceholderMessage(stringResource(R.string.placeholder_player))
     }
 }
