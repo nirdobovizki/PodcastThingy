@@ -51,7 +51,7 @@ Main screen. Available on both phone and Android Auto, with different control se
 
 **Navigation (phone-only):**
 
-- The Player is the main screen; other screens return to it via the back control, except Search, where back goes to Podcasts instead.
+- The Player is the main screen; other screens return to it via the back control, except Search and Episode List, where back goes to Podcasts instead.
 - Starting playback from the Queue (tapping an episode) begins playback immediately but stays on the Queue screen — it does not jump to the Player.
 - A persistent mini player is shown on all phone screens (except the Player itself): current episode, play/pause. Tapping it opens the full Player screen.
 

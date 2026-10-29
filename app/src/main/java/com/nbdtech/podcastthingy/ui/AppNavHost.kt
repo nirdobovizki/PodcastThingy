@@ -51,7 +51,7 @@ private const val PODCAST_ID_ARGUMENT = "podcastId"
 
 private const val ANY_FILE_TYPE = "*/*"
 
-// Back from every screen returns to the Player, except Search, which returns to Podcasts.
+// Back from every screen returns to the Player, except Search and the Episode List, which return to Podcasts.
 private fun NavController.openOverPlayer(route: String) {
     navigate(route) {
         popUpTo(Routes.PLAYER)
@@ -95,7 +95,9 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
                 onBack = goBack,
                 onDownloadNow = {},
                 onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
-                onOpenEpisodeList = { podcastId -> navController.openOverPlayer(Routes.episodeList(podcastId)) },
+                onOpenEpisodeList = { podcastId ->
+                    navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
+                },
                 // The queue arrives in step 7.
                 onSkipQueued = {},
                 onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
