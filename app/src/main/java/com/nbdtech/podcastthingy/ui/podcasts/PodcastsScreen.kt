@@ -6,14 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +62,7 @@ fun PodcastsScreen(
     val colors = MaterialTheme.colorScheme
     // One row's menu is open at a time.
     var openMenuPodcastId by rememberSaveable { mutableStateOf(NO_MENU_OPEN) }
+    var confirmingSkip: PodcastEntity? by remember { mutableStateOf(null) }
     var confirmingUnsubscribe: PodcastEntity? by remember { mutableStateOf(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -96,29 +96,45 @@ fun PodcastsScreen(
                         item = item,
                         menuOpen = openMenuPodcastId == podcastId,
                         onClick = { onOpenEpisodeList(podcastId) },
-                        onToggleMenu = {
-                            openMenuPodcastId = if (openMenuPodcastId == podcastId) NO_MENU_OPEN else podcastId
-                        },
+                        onOpenMenu = { openMenuPodcastId = podcastId },
+                        onCloseMenu = { openMenuPodcastId = NO_MENU_OPEN },
                         onSkipQueued = {
                             openMenuPodcastId = NO_MENU_OPEN
-                            onSkipQueued(podcastId)
+                            confirmingSkip = item.podcast
                         },
-                        onUnsubscribe = { confirmingUnsubscribe = item.podcast },
+                        onUnsubscribe = {
+                            openMenuPodcastId = NO_MENU_OPEN
+                            confirmingUnsubscribe = item.podcast
+                        },
                     )
                 }
             }
         }
     }
 
-    val podcast = confirmingUnsubscribe
-    if (podcast != null) {
-        UnsubscribeDialog(
-            podcastTitle = podcast.title,
+    val skipPodcast = confirmingSkip
+    if (skipPodcast != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.skip_queued_title, skipPodcast.title),
+            message = stringResource(R.string.skip_queued_message),
+            confirmLabel = stringResource(R.string.skip_queued_confirm),
+            onCancel = { confirmingSkip = null },
+            onConfirm = {
+                confirmingSkip = null
+                onSkipQueued(skipPodcast.id)
+            },
+        )
+    }
+    val unsubscribePodcast = confirmingUnsubscribe
+    if (unsubscribePodcast != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.unsubscribe_title, unsubscribePodcast.title),
+            message = stringResource(R.string.unsubscribe_message),
+            confirmLabel = stringResource(R.string.unsubscribe),
             onCancel = { confirmingUnsubscribe = null },
             onConfirm = {
                 confirmingUnsubscribe = null
-                openMenuPodcastId = NO_MENU_OPEN
-                onUnsubscribe(podcast.id)
+                onUnsubscribe(unsubscribePodcast.id)
             },
         )
     }
@@ -129,7 +145,8 @@ private fun PodcastRow(
     item: PodcastListItem,
     menuOpen: Boolean,
     onClick: () -> Unit,
-    onToggleMenu: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onCloseMenu: () -> Unit,
     onSkipQueued: () -> Unit,
     onUnsubscribe: () -> Unit,
 ) {
@@ -167,19 +184,24 @@ private fun PodcastRow(
                     if (podcast.downloadFailed) ErrorLine(stringResource(R.string.podcast_download_failed))
                 }
             }
-            IconButton(onClick = onToggleMenu) {
-                Icon(
-                    AppIcons.MoreOptions,
-                    stringResource(R.string.podcast_more_options, podcast.title),
-                    Modifier.size(20.dp),
-                    tint = colors.onSurfaceVariant,
-                )
-            }
-        }
-        if (menuOpen) {
-            Column(modifier = Modifier.padding(start = 90.dp, end = 20.dp, bottom = 10.dp)) {
-                MenuItem(stringResource(R.string.skip_all_queued), colors.onBackground, onSkipQueued)
-                MenuItem(stringResource(R.string.unsubscribe_menu), colors.error, onUnsubscribe)
+            // The popup menu is anchored to the ⋮ button.
+            Box {
+                IconButton(onClick = onOpenMenu) {
+                    Icon(
+                        AppIcons.MoreOptions,
+                        stringResource(R.string.podcast_more_options, podcast.title),
+                        Modifier.size(20.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = onCloseMenu,
+                    containerColor = colors.surfaceVariant,
+                ) {
+                    MenuItem(stringResource(R.string.skip_all_queued), onSkipQueued)
+                    MenuItem(stringResource(R.string.unsubscribe_menu), onUnsubscribe)
+                }
             }
         }
         HorizontalDivider(color = colors.surfaceVariant)
@@ -209,28 +231,30 @@ private fun ErrorLine(text: String) {
 }
 
 @Composable
-private fun MenuItem(label: String, color: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(label, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
+private fun MenuItem(label: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp) },
+        onClick = onClick,
+    )
 }
 
+// Both row actions change things that are hard to undo, so each asks first.
 @Composable
-private fun UnsubscribeDialog(podcastTitle: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.unsubscribe_title, podcastTitle)) },
-        text = { Text(stringResource(R.string.unsubscribe_message)) },
+        title = { Text(title) },
+        text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.unsubscribe), color = colors.error, fontWeight = FontWeight.Bold)
+                Text(confirmLabel, color = colors.error, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

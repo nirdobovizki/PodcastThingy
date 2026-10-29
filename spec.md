@@ -99,7 +99,7 @@ Lists all subscribed podcasts: name, cover image, date of latest episode.
 
 - "+" to subscribe to a new podcast — opens a podcast search/discovery screen (see Search / Discovery) and an OPML import path (see Backup / OPML). Both result in the same outcome, including the initial auto-download of the latest episodes.
 - Unsubscribe from a podcast — deletes all of that podcast's downloaded episodes.
-- Skip all currently queued episodes from a podcast (same effect as "not interested," applied in bulk).
+- Skip all currently queued episodes from a podcast (same effect as "not interested," applied in bulk). Requires confirmation.
 - Per-podcast error indicators: shown when the RSS feed fails to update or an episode download fails (see Downloads section).
 - Unsubscribe requires confirmation (a dialog naming the podcast and stating that its downloaded episodes will be deleted).
 - Tapping a podcast opens its Episode List.

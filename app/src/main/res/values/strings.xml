@@ -24,6 +24,9 @@
     <string name="podcast_download_failed">Last episode download failed</string>
     <string name="podcast_more_options">More options for %1$s</string>
     <string name="skip_all_queued">Skip all queued episodes</string>
+    <string name="skip_queued_title">Skip all queued episodes from %1$s?</string>
+    <string name="skip_queued_message">They will be removed from the queue and marked as played.</string>
+    <string name="skip_queued_confirm">Skip</string>
     <string name="unsubscribe_menu">Unsubscribe…</string>
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_title">Unsubscribe from %1$s?</string>
