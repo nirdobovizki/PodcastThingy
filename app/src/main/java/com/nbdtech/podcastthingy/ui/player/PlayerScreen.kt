@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -259,25 +259,23 @@ private fun PlayerControls(
     }
 }
 
-// The −10 s / +30 s buttons: the arrow with the number of seconds under it.
+// The −10 s / +30 s buttons: the arrow with the number of seconds under it. The arrow is centered like the other
+// controls; the number hangs below the button so it doesn't push the arrow up.
 @Composable
 private fun SkipButton(icon: ImageVector, seconds: Int, label: String, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .size(width = 48.dp, height = 56.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(30.dp))
+    Box(contentAlignment = Alignment.Center) {
+        IconButton(onClick = onClick) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(30.dp))
+        }
         Text(
             seconds.toString(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clearAndSetSemantics {},
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(y = 12.dp)
+                .clearAndSetSemantics {},
         )
     }
 }
