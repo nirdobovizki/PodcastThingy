@@ -42,6 +42,11 @@ class DownloadScheduler(context: Context) : DownloadStarter {
         enqueue(refreshFeeds = true)
     }
 
+    /** Stops the running download run and any queued after it. */
+    fun cancel() {
+        workManager.cancelUniqueWork(WORK_NAME)
+    }
+
     private fun enqueue(refreshFeeds: Boolean) {
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_REFRESH_FEEDS to refreshFeeds))

@@ -86,6 +86,8 @@ fun AppNavHost(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showingWifiWarning by remember { mutableStateOf(false) }
+    var confirmingCancelDownloads by remember { mutableStateOf(false) }
+    val cancelDownloads = { confirmingCancelDownloads = true }
     // Download now warns first when it would use mobile data.
     val downloadNow = {
         if (isOnWifi(context)) downloadScheduler.refreshAndDownload() else showingWifiWarning = true
@@ -113,12 +115,27 @@ fun AppNavHost(
         )
     }
 
+    if (confirmingCancelDownloads) {
+        CancelDownloadsDialog(
+            onKeepDownloading = { confirmingCancelDownloads = false },
+            onCancelDownloads = {
+                confirmingCancelDownloads = false
+                scope.launch {
+                    // Clear the waiting downloads first so nothing starts after the running one stops.
+                    repository.clearPendingDownloads()
+                    downloadScheduler.cancel()
+                }
+            },
+        )
+    }
+
     Column(modifier = modifier) {
         NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = Modifier.weight(1f)) {
             composable(Routes.PLAYER) {
                 PlayerScreen(
                     queueCount = 0,
                     downloadProgress = downloadProgress,
+                    onCancelDownloads = cancelDownloads,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
                     onDownloadNow = downloadNow,
                     onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
@@ -175,9 +192,28 @@ fun AppNavHost(
         // The Player shows the banner at its top; every other screen shows it at the bottom.
         val progress = downloadProgress
         if (progress != null && currentEntry?.destination?.route != Routes.PLAYER) {
-            DownloadBanner(progress, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
+            DownloadBanner(progress, cancelDownloads, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
         }
     }
+}
+
+@Composable
+private fun CancelDownloadsDialog(onKeepDownloading: () -> Unit, onCancelDownloads: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onKeepDownloading,
+        text = { Text(stringResource(R.string.cancel_downloads_message)) },
+        confirmButton = {
+            TextButton(onClick = onCancelDownloads) {
+                Text(stringResource(R.string.cancel_downloads_confirm), color = colors.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepDownloading) {
+                Text(stringResource(R.string.keep_downloading), color = colors.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 @Composable

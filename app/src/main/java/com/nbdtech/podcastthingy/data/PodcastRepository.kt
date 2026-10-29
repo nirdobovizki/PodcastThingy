@@ -12,6 +12,7 @@ import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -79,6 +80,11 @@ class PodcastRepository(
             guid,
         )
         if (requested) downloads.startDownloads()
+    }
+
+    /** Cancel all downloads: clears every waiting download. The caller stops the running download. */
+    suspend fun clearPendingDownloads() {
+        dao.clearPendingDownloads()
     }
 
     /** Debug menu only: makes the episode look downloaded without a real file. */
@@ -188,6 +194,10 @@ class PodcastRepository(
         val succeeded = try {
             withContext(Dispatchers.IO) { downloadTo(episode.audioUrl, partialFile, file, onProgress) }
             true
+        } catch (e: CancellationException) {
+            // Downloads were cancelled: drop the partly downloaded file.
+            partialFile.delete()
+            throw e
         } catch (e: IOException) {
             false
         } catch (e: IllegalArgumentException) {

@@ -81,6 +81,10 @@ abstract class PodcastDao {
     @Query("UPDATE episodes SET downloadFailed = 1 WHERE id = :episodeId")
     abstract suspend fun setEpisodeDownloadFailed(episodeId: Long)
 
+    /** Cancel all downloads: nothing not yet on the device stays waiting. */
+    @Query("UPDATE episodes SET downloadRequested = 0 WHERE filePath IS NULL")
+    abstract suspend fun clearPendingDownloads()
+
     /** Lets failed downloads try again; called at the start of a full download run. */
     @Query("UPDATE episodes SET downloadFailed = 0 WHERE downloadFailed = 1")
     abstract suspend fun clearEpisodeDownloadFailures()

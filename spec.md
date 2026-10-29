@@ -167,6 +167,8 @@ Contains all configurable values plus OPML import/export.
 
 - User can trigger a download check immediately with the Download now button (Player top bar, Queue and Podcasts headers). If not on Wi-Fi, the app warns before proceeding.
 - While the app is open and a download is in progress, a progress banner is shown: on the Player at the top, below the button bar, over the top of the cover; on other screens at the bottom, above the mini player.
+- The banner reads "Updating feed X of Y" with the podcast name below it while feeds are checked (only during a full download), or "Downloading X of Y · Podcast" with the episode name below it while episodes download; then the progress bar, then the percentage and a Cancel link.
+- Cancel asks "Do you want to cancel all downloads?"; confirming stops all downloads immediately, deletes the partly downloaded episode and clears every pending download.
 
 **Storage management:**
 

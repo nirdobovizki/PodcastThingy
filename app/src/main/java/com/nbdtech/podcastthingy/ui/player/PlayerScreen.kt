@@ -29,6 +29,7 @@ import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 fun PlayerScreen(
     queueCount: Int,
     downloadProgress: DownloadProgress?,
+    onCancelDownloads: () -> Unit,
     onOpenPodcasts: () -> Unit,
     onDownloadNow: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -38,7 +39,7 @@ fun PlayerScreen(
         PlayerTopBar(queueCount, onOpenPodcasts, onDownloadNow, onOpenQueue, onOpenSettings)
         // On the Player the banner sits at the top, below the button bar.
         if (downloadProgress != null) {
-            DownloadBanner(downloadProgress, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            DownloadBanner(downloadProgress, onCancelDownloads, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         PlaceholderMessage(stringResource(R.string.placeholder_player))
     }

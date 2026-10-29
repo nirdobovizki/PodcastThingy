@@ -2,7 +2,9 @@ package com.nbdtech.podcastthingy.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -12,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,70 +29,88 @@ import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.BannerBackground
 import com.nbdtech.podcastthingy.ui.theme.BannerTrack
 
-private const val FULL_PERCENT = 100f
+private const val FULL_PERCENT = 100
 
-// Shown while a download run is going: at the top of the Player, at the bottom of other screens.
+/**
+ * Shown while a download run is going: at the top of the Player, at the bottom of other screens. Lines: what is
+ * happening, the episode (or, while updating feeds, the podcast), the progress bar, then the percent and Cancel.
+ */
 @Composable
-fun DownloadBanner(progress: DownloadProgress, modifier: Modifier = Modifier) {
+fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val label = if (progress.checkingFeeds) {
-        stringResource(R.string.banner_checking_feeds, progress.current, progress.total, progress.podcastTitle)
+    val title: String
+    val detail: String
+    if (progress.checkingFeeds) {
+        title = stringResource(R.string.banner_updating_feeds, progress.current, progress.total)
+        detail = progress.podcastTitle
     } else {
-        stringResource(R.string.banner_downloading, progress.current, progress.total, progress.podcastTitle)
+        title = stringResource(R.string.banner_downloading, progress.current, progress.total, progress.podcastTitle)
+        detail = progress.episodeTitle
     }
-    val percent = progress.percent
+    // While updating feeds, the bar and percent show feeds done so far.
+    val percent = if (progress.checkingFeeds) (progress.current - 1) * FULL_PERCENT / progress.total else progress.percent
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(BannerBackground, RoundedCornerShape(12.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.DownloadNow, contentDescription = null, Modifier.size(18.dp), tint = colors.primary)
             Text(
-                text = label,
+                text = title,
                 color = colors.onBackground,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp),
+                modifier = Modifier.padding(start = 10.dp),
             )
+        }
+        // Lines up with the icon and the bar, not with the first line's text.
+        Text(
+            text = detail,
+            color = colors.onBackground,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, end = 12.dp),
+        )
+        val barModifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, end = 12.dp)
+            .height(4.dp)
+        if (percent != null) {
+            LinearProgressIndicator(
+                progress = { percent.toFloat() / FULL_PERCENT },
+                modifier = barModifier,
+                color = colors.primary,
+                trackColor = BannerTrack,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+        } else {
+            // The file size isn't known.
+            LinearProgressIndicator(
+                modifier = barModifier,
+                color = colors.primary,
+                trackColor = BannerTrack,
+                gapSize = 0.dp,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (percent != null) {
                 Text(stringResource(R.string.banner_percent, percent), color = colors.onSurfaceVariant, fontSize = 12.sp)
             }
-        }
-        val barModifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp)
-            .height(4.dp)
-        when {
-            // While checking feeds the bar shows feeds done so far.
-            progress.checkingFeeds -> LinearProgressIndicator(
-                progress = { (progress.current - 1).toFloat() / progress.total },
-                modifier = barModifier,
-                color = colors.primary,
-                trackColor = BannerTrack,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-            )
-            percent != null -> LinearProgressIndicator(
-                progress = { percent / FULL_PERCENT },
-                modifier = barModifier,
-                color = colors.primary,
-                trackColor = BannerTrack,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-            )
-            // The file size isn't known.
-            else -> LinearProgressIndicator(
-                modifier = barModifier,
-                color = colors.primary,
-                trackColor = BannerTrack,
-                gapSize = 0.dp,
-            )
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(
+                    stringResource(R.string.cancel),
+                    color = colors.primary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

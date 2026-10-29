@@ -34,7 +34,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             repository.clearEpisodeDownloadFailures()
             val podcasts = repository.subscribedPodcasts()
             podcasts.forEachIndexed { index, podcast ->
-                setProgress(DownloadProgress(true, index + 1, podcasts.size, podcast.title, null).toData())
+                setProgress(DownloadProgress(true, index + 1, podcasts.size, podcast.title, "", null).toData())
                 repository.refreshFeed(podcast)
             }
         }
@@ -45,13 +45,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val podcastTitle = repository.podcastTitle(episode.podcastId)
             var shownPercent: Int? = null
             val startTotal = done + repository.pendingDownloadCount()
-            setProgress(DownloadProgress(false, done + 1, startTotal, podcastTitle, null).toData())
+            setProgress(DownloadProgress(false, done + 1, startTotal, podcastTitle, episode.title, null).toData())
             repository.download(episode) { percent ->
                 if (percent != shownPercent) {
                     shownPercent = percent
                     // Counted again on every update so episodes requested meanwhile show up in the total.
                     val total = done + repository.pendingDownloadCount()
-                    setProgress(DownloadProgress(false, done + 1, total, podcastTitle, percent).toData())
+                    setProgress(DownloadProgress(false, done + 1, total, podcastTitle, episode.title, percent).toData())
                 }
             }
             done++
