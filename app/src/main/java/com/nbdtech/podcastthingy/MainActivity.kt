@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(
                         repository = app.repository,
                         opmlImporter = app.opmlImporter,
+                        downloadScheduler = app.downloadScheduler,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }

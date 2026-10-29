@@ -47,9 +47,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
 import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import com.nbdtech.podcastthingy.ui.common.CoverArt
+import com.nbdtech.podcastthingy.ui.common.EpisodeDownloadButton
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.Divider
@@ -66,12 +68,16 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit) {
     if (detail == null) {
         ResultsView(viewModel, subscribedFeedUrls, onBack)
     } else {
+        val feedUrl = detail.result.feedUrl
+        val storedEpisodes by remember(feedUrl) { viewModel.storedEpisodes(feedUrl) }.collectAsState(initial = emptyList())
         DetailView(
             detail = detail,
-            subscribed = detail.result.feedUrl in subscribedFeedUrls,
+            subscribed = feedUrl in subscribedFeedUrls,
+            storedEpisodes = storedEpisodes.associateBy { it.guid },
             onBack = viewModel::closeDetail,
             onSubscribe = viewModel::subscribe,
             onRetry = viewModel::retryFeed,
+            onDownloadEpisode = viewModel::downloadEpisode,
         )
     }
 }
@@ -202,9 +208,11 @@ private fun ResultRow(result: SearchResult, subscribed: Boolean, onClick: () -> 
 private fun DetailView(
     detail: DetailState,
     subscribed: Boolean,
+    storedEpisodes: Map<String, EpisodeEntity>,
     onBack: () -> Unit,
     onSubscribe: () -> Unit,
     onRetry: () -> Unit,
+    onDownloadEpisode: (guid: String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val result = detail.result
@@ -254,7 +262,7 @@ private fun DetailView(
                         )
                     }
                     val episodes = feed.feed.episodes.sortedByDescending { it.publishedAt ?: 0L }
-                    items(episodes) { EpisodeRow(it) }
+                    items(episodes) { EpisodeRow(it, storedEpisodes[it.guid]) { onDownloadEpisode(it.guid) } }
                 }
             }
         }
@@ -327,8 +335,9 @@ private fun FeedError(onRetry: () -> Unit) {
 
 private val episodeDateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
+/** [stored] is the episode as stored on this device, or null when it isn't stored. */
 @Composable
-private fun EpisodeRow(episode: ParsedEpisode) {
+private fun EpisodeRow(episode: ParsedEpisode, stored: EpisodeEntity?, onDownload: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val date = remember(episode.publishedAt) {
         episode.publishedAt?.let { episodeDateFormatter.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
@@ -343,12 +352,20 @@ private fun EpisodeRow(episode: ParsedEpisode) {
                 Text(date, color = colors.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
             }
         }
-        // Downloading arrives in step 6.
-        IconButton(onClick = {}, enabled = false) {
-            Icon(
-                AppIcons.DownloadNow,
-                contentDescription = stringResource(R.string.download_episode, episode.title),
-                modifier = Modifier.size(22.dp),
+        if (stored?.filePath != null) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    AppIcons.Check,
+                    contentDescription = stringResource(R.string.downloaded),
+                    modifier = Modifier.size(20.dp),
+                    tint = colors.primary,
+                )
+            }
+        } else {
+            EpisodeDownloadButton(
+                title = episode.title,
+                downloading = stored != null && stored.downloadRequested && !stored.downloadFailed,
+                onDownload = onDownload,
             )
         }
     }

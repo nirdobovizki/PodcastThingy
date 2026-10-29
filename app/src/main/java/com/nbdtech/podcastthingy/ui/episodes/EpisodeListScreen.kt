@@ -31,6 +31,7 @@ import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.ui.common.CoverArt
+import com.nbdtech.podcastthingy.ui.common.EpisodeDownloadButton
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.AccentTagBackground
 import com.nbdtech.podcastthingy.ui.theme.TagBackground
@@ -51,6 +52,7 @@ fun EpisodeListScreen(
     episodes: List<EpisodeEntity>,
     onBack: () -> Unit,
     onMarkNotPlayed: (episodeId: Long) -> Unit,
+    onDownload: (episodeId: Long) -> Unit,
     onDebugEpisode: ((EpisodeEntity) -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -67,6 +69,7 @@ fun EpisodeListScreen(
                 EpisodeRow(
                     episode = episode,
                     onMarkNotPlayed = { onMarkNotPlayed(episode.id) },
+                    onDownload = { onDownload(episode.id) },
                     onLongClick = onDebugEpisode?.let { { it(episode) } },
                 )
             }
@@ -97,7 +100,12 @@ private fun Header(podcast: PodcastEntity, episodes: List<EpisodeEntity>) {
 }
 
 @Composable
-private fun EpisodeRow(episode: EpisodeEntity, onMarkNotPlayed: () -> Unit, onLongClick: (() -> Unit)?) {
+private fun EpisodeRow(
+    episode: EpisodeEntity,
+    onMarkNotPlayed: () -> Unit,
+    onDownload: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
     val colors = MaterialTheme.colorScheme
     val onDevice = episode.filePath != null
     var rowModifier = Modifier.fillMaxWidth()
@@ -142,14 +150,11 @@ private fun EpisodeRow(episode: EpisodeEntity, onMarkNotPlayed: () -> Unit, onLo
             }
         }
         if (!onDevice) {
-            // Downloading arrives in step 6.
-            IconButton(onClick = {}, enabled = false) {
-                Icon(
-                    AppIcons.DownloadNow,
-                    stringResource(R.string.download_episode, episode.title),
-                    Modifier.size(22.dp),
-                )
-            }
+            EpisodeDownloadButton(
+                title = episode.title,
+                downloading = episode.downloadRequested && !episode.downloadFailed,
+                onDownload = onDownload,
+            )
         }
     }
     HorizontalDivider(color = colors.surfaceVariant)

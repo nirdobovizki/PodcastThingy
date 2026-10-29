@@ -6,10 +6,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -108,6 +110,18 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
         val feed = (current.feed as? FeedState.Loaded)?.feed ?: return
         viewModelScope.launch {
             repository.subscribe(current.result.feedUrl, feed, current.result.artworkUrl)
+        }
+    }
+
+    /** The feed's episodes stored on this device, to show which are downloaded or downloading. */
+    fun storedEpisodes(feedUrl: String): Flow<List<EpisodeEntity>> = repository.episodesOfFeed(feedUrl)
+
+    /** Downloads one episode of the open podcast without subscribing. */
+    fun downloadEpisode(guid: String) {
+        val current = detail ?: return
+        val feed = (current.feed as? FeedState.Loaded)?.feed ?: return
+        viewModelScope.launch {
+            repository.requestDownloadWithoutSubscribing(current.result.feedUrl, feed, current.result.artworkUrl, guid)
         }
     }
 

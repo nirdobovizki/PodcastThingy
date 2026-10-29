@@ -14,6 +14,10 @@ val Danger = Color(0xFFF06B5F)
 val TagBackground = Color(0xFF24242C)
 val AccentTagBackground = Color(0xFF2A1E18)
 
+// Download progress banner.
+val BannerBackground = Color(0xFF24242C)
+val BannerTrack = Color(0xFF3A3A44)
+
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)

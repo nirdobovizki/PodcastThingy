@@ -5,21 +5,42 @@ import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastDao
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.data.db.PodcastListItem
+import com.nbdtech.podcastthingy.data.download.DownloadRules
+import com.nbdtech.podcastthingy.data.download.DownloadStarter
+import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.xmlpull.v1.XmlPullParserException
+import java.io.File
 import java.io.IOException
 
-class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpClient) {
+/** [episodesDirectory] is where downloaded episode files are kept. */
+class PodcastRepository(
+    private val dao: PodcastDao,
+    private val http: OkHttpClient,
+    private val episodesDirectory: File,
+    private val downloads: DownloadStarter,
+) {
 
+    private companion object {
+        // Becomes a setting in step 12.
+        const val NEW_SUBSCRIPTION_DOWNLOADS = 5
+        const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
+        const val PARTIAL_FILE_EXTENSION = ".part"
+    }
+
+    /** Subscribed podcasts only. */
     val podcasts: Flow<List<PodcastEntity>> = dao.observePodcasts()
 
     val podcastList: Flow<List<PodcastListItem>> = dao.observePodcastList()
@@ -32,18 +53,44 @@ class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpCli
     /** Newest first. */
     fun episodes(podcastId: Long): Flow<List<EpisodeEntity>> = dao.observeEpisodes(podcastId)
 
+    /** The stored episodes of a feed (empty when nothing is stored), to show download state in Search. */
+    fun episodesOfFeed(feedUrl: String): Flow<List<EpisodeEntity>> = dao.observeEpisodesOfFeed(feedUrl)
+
     suspend fun setPlayed(episodeId: Long, played: Boolean) {
         dao.setPlayed(episodeId, played)
     }
 
-    /** Debug menu only: makes the episode look downloaded without a real file, until step 6. */
+    /** Downloads the episode, marking it as not played. */
+    suspend fun requestDownload(episodeId: Long) {
+        dao.requestDownloads(listOf(episodeId))
+        downloads.startDownloads()
+    }
+
+    /** Downloads one episode from Search without subscribing to its podcast. */
+    suspend fun requestDownloadWithoutSubscribing(
+        feedUrl: String,
+        feed: ParsedFeed,
+        fallbackArtworkUrl: String?,
+        guid: String,
+    ) {
+        val requested = dao.requestDownloadWithoutSubscribing(
+            podcastEntity(feedUrl, feed, fallbackArtworkUrl),
+            feed.episodes.map { episodeEntity(it) },
+            guid,
+        )
+        if (requested) downloads.startDownloads()
+    }
+
+    /** Debug menu only: makes the episode look downloaded without a real file. */
     suspend fun setFakeDownloaded(episodeId: Long, downloaded: Boolean) {
         dao.setFilePath(episodeId, if (downloaded) "debug-fake-download" else null)
     }
 
-    /** Removes the podcast and its episodes. */
+    /** Removes the podcast, its episodes and their downloaded files. */
     suspend fun unsubscribe(podcastId: Long) {
+        val files = dao.filePathsOf(podcastId)
         dao.deletePodcast(podcastId)
+        withContext(Dispatchers.IO) { files.forEach { File(it).delete() } }
     }
 
     /** Debug menu only: adds a podcast whose feed update failed, as if its feed URL stopped working. */
@@ -57,7 +104,7 @@ class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpCli
             artworkUrl = null,
             feedUpdateFailed = true,
         )
-        dao.insertPodcastWithEpisodes(podcast, emptyList())
+        dao.subscribe(podcast, emptyList(), downloadCount = 0)
     }
 
     /** Debug menu only. */
@@ -85,29 +132,121 @@ class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpCli
     }
 
     /**
-     * Stores the podcast and all its episodes, all as not played. [fallbackArtworkUrl] is used when the feed has no
-     * artwork. Does nothing when already subscribed.
+     * Stores the podcast and all its episodes, all as not played, and downloads the newest ones.
+     * [fallbackArtworkUrl] is used when the feed has no artwork. Does nothing when already subscribed.
      */
     suspend fun subscribe(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?) {
-        val podcast = PodcastEntity(
-            feedUrl = feedUrl,
-            title = feed.title,
-            author = feed.author,
-            description = feed.description,
-            artworkUrl = feed.artworkUrl ?: fallbackArtworkUrl,
+        val subscribed = dao.subscribe(
+            podcastEntity(feedUrl, feed, fallbackArtworkUrl),
+            feed.episodes.map { episodeEntity(it) },
+            NEW_SUBSCRIPTION_DOWNLOADS,
         )
-        val episodes = feed.episodes.map {
-            EpisodeEntity(
-                podcastId = 0,
-                guid = it.guid,
-                title = it.title,
-                publishedAt = it.publishedAt,
-                durationSeconds = it.durationSeconds,
-                audioUrl = it.audioUrl,
-            )
-        }
-        dao.insertPodcastWithEpisodes(podcast, episodes)
+        if (subscribed) downloads.startDownloads()
     }
+
+    // Used by the download worker.
+
+    suspend fun subscribedPodcasts(): List<PodcastEntity> = dao.subscribedPodcasts()
+
+    suspend fun clearEpisodeDownloadFailures() {
+        dao.clearEpisodeDownloadFailures()
+    }
+
+    suspend fun nextPendingDownload(): EpisodeEntity? = dao.nextPendingDownload()
+
+    suspend fun pendingDownloadCount(): Int = dao.pendingDownloadCount()
+
+    suspend fun podcastTitle(podcastId: Long): String = dao.podcastById(podcastId)?.title ?: ""
+
+    /** Stores new episodes from the podcast's feed and marks them for download; records whether the update failed. */
+    suspend fun refreshFeed(podcast: PodcastEntity) {
+        val feed = try {
+            fetchFeed(podcast.feedUrl)
+        } catch (e: IOException) {
+            null
+        } catch (e: XmlPullParserException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            // OkHttp rejects URLs that aren't http or https.
+            null
+        }
+        if (feed == null) {
+            dao.setFeedUpdateFailed(podcast.id, true)
+            return
+        }
+        dao.addRefreshedEpisodes(podcast.id, feed.episodes.map { episodeEntity(it) })
+        dao.setFeedUpdateFailed(podcast.id, false)
+    }
+
+    /**
+     * Downloads the episode's audio file, reporting progress in percent (null when the size isn't known). A failure
+     * is recorded on the episode and its podcast instead of being thrown.
+     */
+    suspend fun download(episode: EpisodeEntity, onProgress: suspend (Int?) -> Unit) {
+        val file = File(episodesDirectory, episode.id.toString() + DownloadRules.fileExtension(episode.audioUrl))
+        val partialFile = File(episodesDirectory, episode.id.toString() + PARTIAL_FILE_EXTENSION)
+        val succeeded = try {
+            withContext(Dispatchers.IO) { downloadTo(episode.audioUrl, partialFile, file, onProgress) }
+            true
+        } catch (e: IOException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            // OkHttp rejects URLs that aren't http or https.
+            false
+        }
+        if (succeeded) {
+            dao.setDownloaded(episode.id, file.absolutePath)
+            dao.setPodcastDownloadFailed(episode.podcastId, false)
+        } else {
+            withContext(Dispatchers.IO) { partialFile.delete() }
+            dao.setEpisodeDownloadFailed(episode.id)
+            dao.setPodcastDownloadFailed(episode.podcastId, true)
+        }
+    }
+
+    // Writes to a partial file first so an interrupted download never looks complete.
+    private suspend fun downloadTo(url: String, partialFile: File, file: File, onProgress: suspend (Int?) -> Unit) {
+        episodesDirectory.mkdirs()
+        val request = Request.Builder().url(url).build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} from $url")
+            val body = responseBody(response)
+            val totalBytes = body.contentLength()
+            var downloadedBytes = 0L
+            body.byteStream().use { input ->
+                partialFile.outputStream().use { output ->
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        downloadedBytes += read
+                        onProgress(DownloadRules.percent(downloadedBytes, totalBytes))
+                    }
+                }
+            }
+        }
+        if (!partialFile.renameTo(file)) throw IOException("Can't rename $partialFile to $file")
+    }
+
+    private fun podcastEntity(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?) = PodcastEntity(
+        feedUrl = feedUrl,
+        title = feed.title,
+        author = feed.author,
+        description = feed.description,
+        artworkUrl = feed.artworkUrl ?: fallbackArtworkUrl,
+    )
+
+    /** The podcast id is filled in when the episode is stored. */
+    private fun episodeEntity(episode: ParsedEpisode) = EpisodeEntity(
+        podcastId = 0,
+        guid = episode.guid,
+        title = episode.title,
+        publishedAt = episode.publishedAt,
+        durationSeconds = episode.durationSeconds,
+        audioUrl = episode.audioUrl,
+    )
 
     private fun <T> get(url: String, read: (Response) -> T): T {
         val request = Request.Builder().url(url).build()

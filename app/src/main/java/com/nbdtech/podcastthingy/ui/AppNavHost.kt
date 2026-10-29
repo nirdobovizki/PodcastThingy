@@ -2,6 +2,12 @@ package com.nbdtech.podcastthingy.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -10,19 +16,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nbdtech.podcastthingy.BuildConfig
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
+import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
+import com.nbdtech.podcastthingy.ui.common.DownloadBanner
 import com.nbdtech.podcastthingy.ui.common.PlaceholderScreen
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
@@ -60,11 +72,24 @@ private fun NavController.openOverPlayer(route: String) {
 }
 
 @Composable
-fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifier: Modifier = Modifier) {
+fun AppNavHost(
+    repository: PodcastRepository,
+    opmlImporter: OpmlImporter,
+    downloadScheduler: DownloadScheduler,
+    modifier: Modifier = Modifier,
+) {
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
     val podcasts by repository.podcastList.collectAsState(initial = emptyList())
+    val downloadProgress by downloadScheduler.progress.collectAsState(initial = null)
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showingWifiWarning by remember { mutableStateOf(false) }
+    // Download now warns first when it would use mobile data.
+    val downloadNow = {
+        if (isOnWifi(context)) downloadScheduler.refreshAndDownload() else showingWifiWarning = true
+    }
     var exportingOpml by remember { mutableStateOf(false) }
     var showingDebugMenu by remember { mutableStateOf(false) }
     var debuggingEpisode: EpisodeEntity? by remember { mutableStateOf(null) }
@@ -78,60 +103,95 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
     if (showingDebugMenu) DebugMenuDialog(repository, onClose = { showingDebugMenu = false })
     val episodeToDebug = debuggingEpisode
     if (episodeToDebug != null) EpisodeDebugDialog(repository, episodeToDebug, onClose = { debuggingEpisode = null })
+    if (showingWifiWarning) {
+        WifiWarningDialog(
+            onCancel = { showingWifiWarning = false },
+            onContinue = {
+                showingWifiWarning = false
+                downloadScheduler.refreshAndDownload()
+            },
+        )
+    }
 
-    NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = modifier) {
-        composable(Routes.PLAYER) {
-            PlayerScreen(
-                queueCount = 0,
-                onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
-                onDownloadNow = {},
-                onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
-                onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
-            )
+    Column(modifier = modifier) {
+        NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = Modifier.weight(1f)) {
+            composable(Routes.PLAYER) {
+                PlayerScreen(
+                    queueCount = 0,
+                    downloadProgress = downloadProgress,
+                    onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
+                    onDownloadNow = downloadNow,
+                    onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
+                    onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
+                )
+            }
+            composable(Routes.PODCASTS) {
+                PodcastsScreen(
+                    podcasts = podcasts,
+                    onBack = goBack,
+                    onDownloadNow = downloadNow,
+                    onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
+                    onOpenEpisodeList = { podcastId ->
+                        navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
+                    },
+                    // The queue arrives in step 7.
+                    onSkipQueued = {},
+                    onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
+                )
+            }
+            composable(Routes.SEARCH) {
+                SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
+            }
+            composable(
+                Routes.EPISODE_LIST,
+                arguments = listOf(navArgument(PODCAST_ID_ARGUMENT) { type = NavType.LongType }),
+            ) { entry ->
+                val arguments = entry.arguments ?: throw IllegalStateException("Episode List opened without arguments")
+                val podcastId = arguments.getLong(PODCAST_ID_ARGUMENT)
+                val podcast by remember(podcastId) { repository.podcast(podcastId) }.collectAsState(initial = null)
+                val episodes by remember(podcastId) { repository.episodes(podcastId) }
+                    .collectAsState(initial = emptyList())
+                EpisodeListScreen(
+                    podcast = podcast,
+                    episodes = episodes,
+                    onBack = goBack,
+                    onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
+                    onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
+                    onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
+                )
+            }
+            composable(Routes.QUEUE) {
+                PlaceholderScreen(stringResource(R.string.queue), stringResource(R.string.placeholder_queue), goBack)
+            }
+            composable(Routes.SETTINGS) {
+                SettingsPlaceholderScreen(
+                    onBack = goBack,
+                    onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
+                    onExportOpml = { exportingOpml = true },
+                    onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
+                )
+            }
         }
-        composable(Routes.PODCASTS) {
-            PodcastsScreen(
-                podcasts = podcasts,
-                onBack = goBack,
-                onDownloadNow = {},
-                onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
-                onOpenEpisodeList = { podcastId ->
-                    navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
-                },
-                // The queue arrives in step 7.
-                onSkipQueued = {},
-                onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
-            )
-        }
-        composable(Routes.SEARCH) {
-            SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
-        }
-        composable(
-            Routes.EPISODE_LIST,
-            arguments = listOf(navArgument(PODCAST_ID_ARGUMENT) { type = NavType.LongType }),
-        ) { entry ->
-            val arguments = entry.arguments ?: throw IllegalStateException("Episode List opened without arguments")
-            val podcastId = arguments.getLong(PODCAST_ID_ARGUMENT)
-            val podcast by remember(podcastId) { repository.podcast(podcastId) }.collectAsState(initial = null)
-            val episodes by remember(podcastId) { repository.episodes(podcastId) }.collectAsState(initial = emptyList())
-            EpisodeListScreen(
-                podcast = podcast,
-                episodes = episodes,
-                onBack = goBack,
-                onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
-                onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
-            )
-        }
-        composable(Routes.QUEUE) {
-            PlaceholderScreen(stringResource(R.string.queue), stringResource(R.string.placeholder_queue), goBack)
-        }
-        composable(Routes.SETTINGS) {
-            SettingsPlaceholderScreen(
-                onBack = goBack,
-                onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
-                onExportOpml = { exportingOpml = true },
-                onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
-            )
+        // The Player shows the banner at its top; every other screen shows it at the bottom.
+        val progress = downloadProgress
+        if (progress != null && currentEntry?.destination?.route != Routes.PLAYER) {
+            DownloadBanner(progress, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
         }
     }
+}
+
+@Composable
+private fun WifiWarningDialog(onCancel: () -> Unit, onContinue: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.not_on_wifi_title)) },
+        text = { Text(stringResource(R.string.not_on_wifi_message)) },
+        confirmButton = {
+            TextButton(onClick = onContinue) { Text(stringResource(R.string.continue_button), color = colors.primary) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), color = colors.onSurfaceVariant) }
+        },
+    )
 }

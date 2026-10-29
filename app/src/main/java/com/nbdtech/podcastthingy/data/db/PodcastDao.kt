@@ -5,23 +5,25 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.nbdtech.podcastthingy.data.download.DownloadRules
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 abstract class PodcastDao {
 
-    @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE")
+    @Query("SELECT * FROM podcasts WHERE subscribed = 1 ORDER BY title COLLATE NOCASE")
     abstract fun observePodcasts(): Flow<List<PodcastEntity>>
 
     @Query(
         """SELECT podcasts.*, MAX(episodes.publishedAt) AS latestEpisodeAt
            FROM podcasts LEFT JOIN episodes ON episodes.podcastId = podcasts.id
+           WHERE podcasts.subscribed = 1
            GROUP BY podcasts.id
            ORDER BY podcasts.title COLLATE NOCASE""",
     )
     abstract fun observePodcastList(): Flow<List<PodcastListItem>>
 
-    @Query("SELECT feedUrl FROM podcasts")
+    @Query("SELECT feedUrl FROM podcasts WHERE subscribed = 1")
     abstract fun observeFeedUrls(): Flow<List<String>>
 
     @Query("SELECT * FROM podcasts WHERE id = :podcastId")
@@ -31,10 +33,65 @@ abstract class PodcastDao {
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY publishedAt IS NULL, publishedAt DESC")
     abstract fun observeEpisodes(podcastId: Long): Flow<List<EpisodeEntity>>
 
+    /** The stored episodes of the podcast with this feed, subscribed or not; empty when there is none. */
+    @Query(
+        """SELECT episodes.* FROM episodes JOIN podcasts ON podcasts.id = episodes.podcastId
+           WHERE podcasts.feedUrl = :feedUrl""",
+    )
+    abstract fun observeEpisodesOfFeed(feedUrl: String): Flow<List<EpisodeEntity>>
+
+    @Query("SELECT * FROM podcasts WHERE subscribed = 1 ORDER BY title COLLATE NOCASE")
+    abstract suspend fun subscribedPodcasts(): List<PodcastEntity>
+
+    @Query("SELECT * FROM podcasts WHERE feedUrl = :feedUrl")
+    abstract suspend fun podcastByFeedUrl(feedUrl: String): PodcastEntity?
+
+    @Query("SELECT * FROM podcasts WHERE id = :podcastId")
+    abstract suspend fun podcastById(podcastId: Long): PodcastEntity?
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId")
+    abstract suspend fun episodesOf(podcastId: Long): List<EpisodeEntity>
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
+    abstract suspend fun episodeByGuid(podcastId: Long, guid: String): EpisodeEntity?
+
+    @Query("SELECT filePath FROM episodes WHERE podcastId = :podcastId AND filePath IS NOT NULL")
+    abstract suspend fun filePathsOf(podcastId: Long): List<String>
+
+    /** The next episode waiting to download, newest first; failed ones wait for the next full run. */
+    @Query(
+        """SELECT * FROM episodes WHERE downloadRequested = 1 AND filePath IS NULL AND downloadFailed = 0
+           ORDER BY publishedAt IS NULL, publishedAt DESC LIMIT 1""",
+    )
+    abstract suspend fun nextPendingDownload(): EpisodeEntity?
+
+    @Query("SELECT COUNT(*) FROM episodes WHERE downloadRequested = 1 AND filePath IS NULL AND downloadFailed = 0")
+    abstract suspend fun pendingDownloadCount(): Int
+
     @Query("UPDATE episodes SET played = :played WHERE id = :episodeId")
     abstract suspend fun setPlayed(episodeId: Long, played: Boolean)
 
-    // Debug menu only, until downloading arrives in step 6.
+    /** Downloading an episode marks it as not played. */
+    @Query("UPDATE episodes SET downloadRequested = 1, downloadFailed = 0, played = 0 WHERE id IN (:episodeIds)")
+    abstract suspend fun requestDownloads(episodeIds: List<Long>)
+
+    @Query("UPDATE episodes SET filePath = :filePath, downloadRequested = 0, downloadFailed = 0 WHERE id = :episodeId")
+    abstract suspend fun setDownloaded(episodeId: Long, filePath: String)
+
+    @Query("UPDATE episodes SET downloadFailed = 1 WHERE id = :episodeId")
+    abstract suspend fun setEpisodeDownloadFailed(episodeId: Long)
+
+    /** Lets failed downloads try again; called at the start of a full download run. */
+    @Query("UPDATE episodes SET downloadFailed = 0 WHERE downloadFailed = 1")
+    abstract suspend fun clearEpisodeDownloadFailures()
+
+    @Query("UPDATE podcasts SET downloadFailed = :failed WHERE id = :podcastId")
+    abstract suspend fun setPodcastDownloadFailed(podcastId: Long, failed: Boolean)
+
+    @Query("UPDATE podcasts SET feedUpdateFailed = :failed WHERE id = :podcastId")
+    abstract suspend fun setFeedUpdateFailed(podcastId: Long, failed: Boolean)
+
+    // Debug menu only.
     @Query("UPDATE episodes SET filePath = :filePath WHERE id = :episodeId")
     abstract suspend fun setFilePath(episodeId: Long, filePath: String?)
 
@@ -50,18 +107,59 @@ abstract class PodcastDao {
     @Query("UPDATE podcasts SET feedUpdateFailed = 0, downloadFailed = 0")
     abstract suspend fun clearAllErrors()
 
+    @Query("UPDATE podcasts SET subscribed = 1 WHERE id = :podcastId")
+    protected abstract suspend fun markSubscribed(podcastId: Long)
+
     /** Returns the new row id, or -1 when a podcast with the same feed URL already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun insertPodcast(podcast: PodcastEntity): Long
 
+    /** Returns each episode's new row id, or -1 for episodes already stored. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    protected abstract suspend fun insertEpisodes(episodes: List<EpisodeEntity>)
+    protected abstract suspend fun insertEpisodes(episodes: List<EpisodeEntity>): List<Long>
 
-    /** Does nothing when the podcast is already subscribed. */
+    /**
+     * Subscribes to the podcast, storing it and any of its episodes not stored yet, and requests downloads of its
+     * [downloadCount] newest episodes. A podcast kept only for episodes downloaded from Search becomes subscribed.
+     * Returns false, doing nothing, when already subscribed.
+     */
     @Transaction
-    open suspend fun insertPodcastWithEpisodes(podcast: PodcastEntity, episodes: List<EpisodeEntity>) {
-        val podcastId = insertPodcast(podcast)
-        if (podcastId == -1L) return
+    open suspend fun subscribe(podcast: PodcastEntity, episodes: List<EpisodeEntity>, downloadCount: Int): Boolean {
+        val existing = podcastByFeedUrl(podcast.feedUrl)
+        if (existing != null && existing.subscribed) return false
+        val podcastId = if (existing != null) {
+            markSubscribed(existing.id)
+            existing.id
+        } else {
+            insertPodcast(podcast.copy(subscribed = true))
+        }
         insertEpisodes(episodes.map { it.copy(podcastId = podcastId) })
+        requestDownloads(DownloadRules.newestEpisodeIds(episodesOf(podcastId), downloadCount))
+        return true
+    }
+
+    /**
+     * Stores the podcast without subscribing (unless it's already stored), stores its episodes, and requests a
+     * download of the episode with [guid]. Returns false when that episode isn't in [episodes].
+     */
+    @Transaction
+    open suspend fun requestDownloadWithoutSubscribing(
+        podcast: PodcastEntity,
+        episodes: List<EpisodeEntity>,
+        guid: String,
+    ): Boolean {
+        val podcastId = podcastByFeedUrl(podcast.feedUrl)?.id ?: insertPodcast(podcast.copy(subscribed = false))
+        insertEpisodes(episodes.map { it.copy(podcastId = podcastId) })
+        val episode = episodeByGuid(podcastId, guid) ?: return false
+        requestDownloads(listOf(episode.id))
+        return true
+    }
+
+    /** Stores episodes found by a feed refresh and requests downloads of the ones that are new. */
+    @Transaction
+    open suspend fun addRefreshedEpisodes(podcastId: Long, episodes: List<EpisodeEntity>) {
+        val withPodcast = episodes.map { it.copy(podcastId = podcastId) }
+        val rowIds = insertEpisodes(withPodcast)
+        requestDownloads(rowIds.filter { it != -1L })
     }
 }
