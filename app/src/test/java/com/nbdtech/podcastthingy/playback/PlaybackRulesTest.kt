@@ -1,0 +1,56 @@
+package com.nbdtech.podcastthingy.playback
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlaybackRulesTest {
+
+    @Test
+    fun speedsCycleInOrder() {
+        assertEquals(1.25f, PlaybackRules.nextSpeed(1f))
+        assertEquals(1.5f, PlaybackRules.nextSpeed(1.25f))
+        assertEquals(1.75f, PlaybackRules.nextSpeed(1.5f))
+        assertEquals(2f, PlaybackRules.nextSpeed(1.75f))
+    }
+
+    @Test
+    fun speedWrapsAroundAfterTheFastest() {
+        assertEquals(1f, PlaybackRules.nextSpeed(2f))
+    }
+
+    @Test
+    fun unknownSpeedGoesBackToNormal() {
+        assertEquals(1f, PlaybackRules.nextSpeed(0.8f))
+    }
+
+    @Test
+    fun speedLabels() {
+        assertEquals("1", PlaybackRules.speedLabel(1f))
+        assertEquals("1.25", PlaybackRules.speedLabel(1.25f))
+        assertEquals("1.5", PlaybackRules.speedLabel(1.5f))
+        assertEquals("2", PlaybackRules.speedLabel(2f))
+    }
+
+    @Test
+    fun timeUnderAnHour() {
+        assertEquals("0:00", PlaybackRules.formatTime(0))
+        assertEquals("0:09", PlaybackRules.formatTime(9_999))
+        assertEquals("18:42", PlaybackRules.formatTime((18 * 60 + 42) * 1000L))
+    }
+
+    @Test
+    fun timeOverAnHour() {
+        assertEquals("1:02:03", PlaybackRules.formatTime((3600 + 2 * 60 + 3) * 1000L))
+    }
+
+    @Test
+    fun negativeTimeIsZero() {
+        assertEquals("0:00", PlaybackRules.formatTime(-500))
+    }
+
+    @Test
+    fun remainingTime() {
+        assertEquals(26 * 60 * 1000L, PlaybackRules.remaining(positionMs = 60_000, durationMs = 27 * 60 * 1000L))
+        assertEquals(0L, PlaybackRules.remaining(positionMs = 90_000, durationMs = 60_000))
+    }
+}

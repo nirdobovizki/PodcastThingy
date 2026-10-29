@@ -20,7 +20,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -37,6 +40,7 @@ class PodcastRepository(
     private val episodesDirectory: File,
     private val covers: CoverStore,
     private val downloads: DownloadStarter,
+    private val playbackPrefs: PlaybackPrefs,
 ) {
 
     private companion object {
@@ -58,14 +62,27 @@ class PodcastRepository(
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
 
     /**
-     * The queue in playback order, recalculated whenever it changes. The current episode arrives with the player in
-     * step 8 and skipped episodes with Next in step 9.
+     * The queue in playback order, recalculated whenever it changes, with the current episode pinned on top. Skipped
+     * episodes arrive with Next in step 9.
      */
-    val queue: Flow<List<QueueEpisode>> = dao.observeQueueEpisodes().map { episodes ->
-        val byId = episodes.associateBy { it.episode.id }
-        val items = episodes.map { QueueItem(it.episode.id, it.episode.podcastId, it.episode.publishedAt) }
-        QueueOrder.order(items, QUEUE_SPACING, currentEpisodeId = null, skippedEpisodeIds = emptyList(), SKIP_PUSH_DOWN)
-            .map { id -> byId.getValue(id) }
+    val queue: Flow<List<QueueEpisode>> =
+        combine(dao.observeQueueEpisodes(), playbackPrefs.currentEpisodeId) { episodes, currentEpisodeId ->
+            val byId = episodes.associateBy { it.episode.id }
+            val items = episodes.map { QueueItem(it.episode.id, it.episode.podcastId, it.episode.publishedAt) }
+            QueueOrder.order(items, QUEUE_SPACING, currentEpisodeId, skippedEpisodeIds = emptyList(), SKIP_PUSH_DOWN)
+                .map { id -> byId.getValue(id) }
+        }
+
+    /** The episode the Player shows: the queue's top, which is the current episode while it's queued. */
+    val playerEpisode: Flow<QueueEpisode?> = queue.map { it.firstOrNull() }
+
+    /** One episode with its podcast's title and cover, or null when it doesn't exist. */
+    suspend fun episodeWithPodcast(episodeId: Long): QueueEpisode? =
+        dao.observeEpisodeWithPodcast(episodeId).first()
+
+    /** Where playback of the episode stopped; it resumes there. */
+    suspend fun savePosition(episodeId: Long, positionMs: Long) {
+        dao.savePosition(episodeId, positionMs)
     }
 
     /** Delete from the queue (same as "not interested"): marks the episode as played. */

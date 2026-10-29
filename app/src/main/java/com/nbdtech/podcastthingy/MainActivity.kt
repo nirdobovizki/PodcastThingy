@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
                         repository = app.repository,
                         opmlImporter = app.opmlImporter,
                         downloadScheduler = app.downloadScheduler,
+                        playback = app.playback,
+                        playbackPrefs = app.playbackPrefs,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }
@@ -45,6 +47,17 @@ class MainActivity : ComponentActivity() {
         }
         // A recreated activity has already handled its intent.
         if (savedInstanceState == null) importOpmlFrom(intent)
+    }
+
+    // The player is controlled through the playback service while the app is visible.
+    override fun onStart() {
+        super.onStart()
+        app.playback.connect()
+    }
+
+    override fun onStop() {
+        app.playback.disconnect()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

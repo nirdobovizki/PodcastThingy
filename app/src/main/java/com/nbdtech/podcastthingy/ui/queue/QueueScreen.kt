@@ -1,6 +1,7 @@
 package com.nbdtech.podcastthingy.ui.queue
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ fun QueueScreen(
     onDownloadNow: () -> Unit,
     onRemove: (episodeId: Long) -> Unit,
     onUndoRemove: (episodeId: Long) -> Unit,
+    onPlay: (episodeId: Long) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -82,6 +84,7 @@ fun QueueScreen(
                         QueueRow(
                             item = item,
                             nowPlaying = index == 0,
+                            onClick = { onPlay(item.episode.id) },
                             onRemove = {
                                 onRemove(item.episode.id)
                                 // Only the latest removal can be undone.
@@ -113,10 +116,15 @@ fun QueueScreen(
 }
 
 @Composable
-private fun QueueRow(item: QueueEpisode, nowPlaying: Boolean, onRemove: () -> Unit) {
+private fun QueueRow(item: QueueEpisode, nowPlaying: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val episode = item.episode
-    Row(modifier = Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .height(IntrinsicSize.Min)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // The now-playing row has an accent-colored left edge.
         Box(
             modifier = Modifier

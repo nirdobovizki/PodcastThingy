@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [PodcastEntity::class, EpisodeEntity::class],
-    version = 5,
+    version = 6,
     autoMigrations = [
         // Version 2 adds the per-podcast error flags.
         AutoMigration(from = 1, to = 2),
@@ -18,6 +18,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 3, to = 4),
         // Version 5 adds saved covers and per-episode artwork.
         AutoMigration(from = 4, to = 5),
+        // Version 6 adds the resume position.
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

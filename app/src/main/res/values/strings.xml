@@ -12,7 +12,15 @@
     <string name="add_podcast">Add podcast</string>
     <string name="queue_with_count">Queue, %1$d episodes</string>
 
-    <string name="placeholder_player">Nothing playing yet.\nThe player arrives in step 8.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous_episode">Previous episode</string>
+    <string name="next_episode">Next episode</string>
+    <string name="skip_back">Skip back %1$d seconds</string>
+    <string name="skip_forward">Skip forward %1$d seconds</string>
+    <string name="playback_speed">Playback speed %1$s×</string>
+    <string name="speed_value">%1$s×</string>
+    <string name="not_interested">Not interested</string>
     <string name="now_playing">Now Playing</string>
     <string name="not_interested_episode">Not interested: %1$s</string>
     <string name="queue_removed">Removed “%1$s”</string>

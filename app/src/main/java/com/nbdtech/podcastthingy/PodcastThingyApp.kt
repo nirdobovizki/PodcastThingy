@@ -6,6 +6,8 @@ import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
+import com.nbdtech.podcastthingy.playback.PlaybackConnection
+import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,10 +24,12 @@ class PodcastThingyApp : Application() {
         const val COVER_HTTP_CACHE_BYTES = 20L * 1024 * 1024
     }
 
-    // Work that should outlive any one screen.
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** Work that should outlive any one screen or service. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this) }
+
+    val playbackPrefs: PlaybackPrefs by lazy { PlaybackPrefs(this) }
 
     val repository: PodcastRepository by lazy {
         // Covers get their own client with an HTTP cache, so refreshing a cover only downloads it if it changed.
@@ -38,8 +42,11 @@ class PodcastThingyApp : Application() {
             File(filesDir, EPISODES_DIRECTORY),
             CoverStore(File(filesDir, COVERS_DIRECTORY), coverHttp),
             downloadScheduler,
+            playbackPrefs,
         )
     }
 
     val opmlImporter: OpmlImporter by lazy { OpmlImporter(repository, contentResolver, appScope) }
+
+    val playback: PlaybackConnection by lazy { PlaybackConnection(this, repository, playbackPrefs, appScope) }
 }

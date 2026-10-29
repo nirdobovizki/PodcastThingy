@@ -65,6 +65,18 @@ object AppIcons {
         "M4,4v4.5h4.5",
     )
 
+    val Play: ImageVector = fillIcon("Play", "M7,5v14l13,-7z")
+
+    val Pause: ImageVector = fillIcon("Pause", "M6,5h4v14h-4z", "M14,5h4v14h-4z")
+
+    val PreviousEpisode: ImageVector = fillIcon("PreviousEpisode", "M4,5h2.6v14h-2.6z", "M20,5v14L8,12z")
+
+    val NextEpisode: ImageVector = fillIcon("NextEpisode", "M4,5v14l12,-7z", "M17.4,5h2.6v14h-2.6z")
+
+    val SkipBack: ImageVector = strokeIcon("SkipBack", 1.8f, "M5,12a7,7 0 1 0 2.2,-5.1", "M4,4v4h4")
+
+    val SkipForward: ImageVector = strokeIcon("SkipForward", 1.8f, "M19,12a7,7 0 1 1 -2.2,-5.1", "M20,4v4h-4")
+
     /** The generic cover for podcasts and episodes without one. */
     val Microphone: ImageVector = strokeIcon(
         "Microphone",

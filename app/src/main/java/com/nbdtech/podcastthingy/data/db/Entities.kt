@@ -70,6 +70,8 @@ data class EpisodeEntity(
     val artworkUrl: String? = null,
     /** The episode's own cover saved on the device; saved when the episode downloads. */
     val coverPath: String? = null,
+    /** Where playback stopped, so the episode resumes there. */
+    @ColumnInfo(defaultValue = "0") val positionMs: Long = 0,
     /** Waiting to be downloaded (or downloading now). Cleared once the file is on the device. */
     @ColumnInfo(defaultValue = "0") val downloadRequested: Boolean = false,
     /** The last download attempt failed; it's retried by the next full download run, not immediately. */

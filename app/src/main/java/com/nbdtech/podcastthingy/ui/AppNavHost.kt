@@ -37,6 +37,9 @@ import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
+import com.nbdtech.podcastthingy.playback.PlaybackConnection
+import com.nbdtech.podcastthingy.playback.PlaybackPrefs
+import com.nbdtech.podcastthingy.playback.PlaybackRules
 import com.nbdtech.podcastthingy.ui.common.DownloadBanner
 import com.nbdtech.podcastthingy.ui.common.DownloadResultBanner
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
@@ -83,8 +86,13 @@ fun AppNavHost(
     repository: PodcastRepository,
     opmlImporter: OpmlImporter,
     downloadScheduler: DownloadScheduler,
+    playback: PlaybackConnection,
+    playbackPrefs: PlaybackPrefs,
     modifier: Modifier = Modifier,
 ) {
+    val playerEpisode by repository.playerEpisode.collectAsState(initial = null)
+    val playbackState by playback.state.collectAsState()
+    val speed by playbackPrefs.speed.collectAsState(initial = PlaybackRules.NORMAL_SPEED)
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
     val podcasts by repository.podcastList.collectAsState(initial = emptyList())
@@ -161,11 +169,19 @@ fun AppNavHost(
             composable(Routes.PLAYER) {
                 PlayerScreen(
                     queueCount = queue.size,
+                    episode = playerEpisode,
+                    playback = playbackState,
+                    speed = speed,
                     downloadBanner = downloadBanner,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
                     onDownloadNow = downloadNow,
                     onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
                     onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
+                    onPlayPause = playback::playPause,
+                    onSeekBack = playback::seekBack,
+                    onSeekForward = playback::seekForward,
+                    onSeekTo = playback::seekTo,
+                    onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
                 )
             }
             composable(Routes.PODCASTS) {
@@ -211,6 +227,8 @@ fun AppNavHost(
                     onDownloadNow = downloadNow,
                     onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
                     onUndoRemove = { episodeId -> scope.launch { repository.restoreToQueue(episodeId) } },
+                    // Playing from the Queue stays on the Queue.
+                    onPlay = playback::play,
                 )
             }
             composable(Routes.SETTINGS) {

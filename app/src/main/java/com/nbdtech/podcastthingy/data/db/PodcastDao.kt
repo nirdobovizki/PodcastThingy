@@ -49,6 +49,18 @@ abstract class PodcastDao {
     )
     abstract fun observeQueueEpisodes(): Flow<List<QueueEpisode>>
 
+    /** One episode with its podcast's title and cover; null when it doesn't exist. */
+    @Query(
+        """SELECT episodes.*, podcasts.title AS podcastTitle, podcasts.artworkUrl AS podcastArtworkUrl,
+                  podcasts.coverPath AS podcastCoverPath
+           FROM episodes JOIN podcasts ON podcasts.id = episodes.podcastId
+           WHERE episodes.id = :episodeId""",
+    )
+    abstract fun observeEpisodeWithPodcast(episodeId: Long): Flow<QueueEpisode?>
+
+    @Query("UPDATE episodes SET positionMs = :positionMs WHERE id = :episodeId")
+    abstract suspend fun savePosition(episodeId: Long, positionMs: Long)
+
     /** Skip all queued episodes of a podcast: they leave the queue as played. */
     @Query("UPDATE episodes SET played = 1 WHERE podcastId = :podcastId AND filePath IS NOT NULL AND played = 0")
     abstract suspend fun markQueuedPlayed(podcastId: Long)
