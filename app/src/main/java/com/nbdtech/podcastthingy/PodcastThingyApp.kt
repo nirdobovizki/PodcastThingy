@@ -8,6 +8,7 @@ import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
+import com.nbdtech.podcastthingy.playback.QueuePlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,5 +49,8 @@ class PodcastThingyApp : Application() {
 
     val opmlImporter: OpmlImporter by lazy { OpmlImporter(repository, contentResolver, appScope) }
 
-    val playback: PlaybackConnection by lazy { PlaybackConnection(this, repository, playbackPrefs, appScope) }
+    /** Plays episodes following the queue rules; shared by the UI and the playback service. */
+    val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs) }
+
+    val playback: PlaybackConnection by lazy { PlaybackConnection(this, queuePlayer, playbackPrefs, appScope) }
 }

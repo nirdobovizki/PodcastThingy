@@ -16,13 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -40,6 +45,9 @@ import com.nbdtech.podcastthingy.playback.PlaybackState
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
+import com.nbdtech.podcastthingy.ui.theme.MissingFileCardBackground
+import com.nbdtech.podcastthingy.ui.theme.MissingFileCardText
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -49,6 +57,7 @@ import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 private const val SKIP_BACK_SECONDS = 10
 private const val SKIP_FORWARD_SECONDS = 30
 private const val MILLIS_PER_SECOND = 1000L
+private const val MISSING_FILE_COVER_ALPHA = 0.5f
 
 private val publishDateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
@@ -74,7 +83,18 @@ fun PlayerScreen(
     onSeekForward: (episodeId: Long) -> Unit,
     onSeekTo: (episodeId: Long, positionMs: Long) -> Unit,
     onCycleSpeed: () -> Unit,
+    onPrevious: (episodeId: Long) -> Unit,
+    onNext: (episodeId: Long) -> Unit,
+    onNotInterested: (episodeId: Long) -> Unit,
+    onDownloadAgain: (episodeId: Long) -> Unit,
+    onPause: () -> Unit,
 ) {
+    // Checked again with every position update, so a file deleted while it plays is noticed.
+    val filePath = episode?.episode?.filePath
+    val fileMissing = remember(filePath, playback.positionMs) { filePath != null && !File(filePath).exists() }
+    val isPlaying = episode != null && playback.episodeId == episode.episode.id && playback.isPlaying
+    LaunchedEffect(fileMissing, isPlaying) { if (fileMissing && isPlaying) onPause() }
+
     Column(modifier = Modifier.fillMaxSize()) {
         PlayerTopBar(queueCount, onOpenPodcasts, onDownloadNow, onOpenQueue, onOpenSettings)
         // The cover fills the space left above the controls; the banner sits over its top.
@@ -93,7 +113,13 @@ fun PlayerScreen(
                     coverModel(it.episode.coverPath, artworkUrl = null)
                         ?: coverModel(it.podcastCoverPath, it.podcastArtworkUrl)
                 }
-                CoverArt(cover, size = minOf(maxWidth, maxHeight), cornerRadius = 24.dp)
+                CoverArt(
+                    cover,
+                    size = minOf(maxWidth, maxHeight),
+                    cornerRadius = 24.dp,
+                    // Dimmed while the episode can't play.
+                    modifier = Modifier.alpha(if (fileMissing) MISSING_FILE_COVER_ALPHA else 1f),
+                )
             }
             downloadBanner(
                 Modifier
@@ -110,8 +136,22 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .padding(bottom = 96.dp),
             )
+        } else if (fileMissing) {
+            MissingFile(episode, onDownloadAgain, onNext)
         } else {
-            PlayerControls(episode, playback, speed, onPlayPause, onSeekBack, onSeekForward, onSeekTo, onCycleSpeed)
+            PlayerControls(
+                episode,
+                playback,
+                speed,
+                onPlayPause,
+                onSeekBack,
+                onSeekForward,
+                onSeekTo,
+                onCycleSpeed,
+                onPrevious,
+                onNext,
+                onNotInterested,
+            )
         }
     }
 }
@@ -127,6 +167,9 @@ private fun PlayerControls(
     onSeekForward: (episodeId: Long) -> Unit,
     onSeekTo: (episodeId: Long, positionMs: Long) -> Unit,
     onCycleSpeed: () -> Unit,
+    onPrevious: (episodeId: Long) -> Unit,
+    onNext: (episodeId: Long) -> Unit,
+    onNotInterested: (episodeId: Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val episode = item.episode
@@ -138,47 +181,7 @@ private fun PlayerControls(
     val fraction = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
 
     Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
-        Text(
-            text = item.podcastTitle.uppercase(),
-            color = colors.onSurfaceVariant,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.2.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = episode.title,
-            color = colors.onBackground,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 27.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-        )
-        // The publish date, styled like the podcast name.
-        val publishedAt = episode.publishedAt
-        if (publishedAt != null) {
-            Text(
-                text = publishDateFormatter.format(Instant.ofEpochMilli(publishedAt).atZone(ZoneId.systemDefault()))
-                    .uppercase(),
-                color = colors.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.2.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-            )
-        }
+        EpisodeNames(item)
         SeekBar(
             fraction = fraction,
             onSeek = { newFraction -> onSeekTo(episode.id, (newFraction * durationMs).toLong()) },
@@ -200,8 +203,7 @@ private fun PlayerControls(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Previous, next and not interested arrive with the queue-driven playback rules in step 9.
-            IconButton(onClick = {}) {
+            IconButton(onClick = { onPrevious(episode.id) }) {
                 Icon(AppIcons.PreviousEpisode, stringResource(R.string.previous_episode), Modifier.size(26.dp))
             }
             SkipButton(AppIcons.SkipBack, SKIP_BACK_SECONDS, stringResource(R.string.skip_back, SKIP_BACK_SECONDS)) {
@@ -227,7 +229,7 @@ private fun PlayerControls(
             ) {
                 onSeekForward(episode.id)
             }
-            IconButton(onClick = {}) {
+            IconButton(onClick = { onNext(episode.id) }) {
                 Icon(AppIcons.NextEpisode, stringResource(R.string.next_episode), Modifier.size(26.dp))
             }
         }
@@ -245,7 +247,7 @@ private fun PlayerControls(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            PillButton(onClick = {}, label = stringResource(R.string.not_interested)) {
+            PillButton(onClick = { onNotInterested(episode.id) }, label = stringResource(R.string.not_interested)) {
                 Icon(AppIcons.NotInterested, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                 Text(
                     stringResource(R.string.not_interested),
@@ -256,6 +258,120 @@ private fun PlayerControls(
                 )
             }
         }
+    }
+}
+
+// Shown instead of the controls when the episode's file is gone: what happened, then Download again and Next.
+@Composable
+private fun MissingFile(
+    item: QueueEpisode,
+    onDownloadAgain: (episodeId: Long) -> Unit,
+    onNext: (episodeId: Long) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val episodeId = item.episode.id
+    Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
+        EpisodeNames(item)
+        Row(
+            modifier = Modifier
+                .padding(top = 20.dp)
+                .fillMaxWidth()
+                .background(MissingFileCardBackground, RoundedCornerShape(14.dp))
+                .padding(16.dp),
+        ) {
+            Icon(AppIcons.Warning, contentDescription = null, Modifier.size(22.dp), tint = colors.error)
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                Text(
+                    stringResource(R.string.missing_file_title),
+                    color = colors.onBackground,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.missing_file_message),
+                    color = MissingFileCardText,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(
+                onClick = { onDownloadAgain(episodeId) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.surfaceVariant,
+                    contentColor = colors.onBackground,
+                ),
+            ) {
+                Text(stringResource(R.string.download_again), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = { onNext(episodeId) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+            ) {
+                Text(stringResource(R.string.next_episode), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// Podcast name, episode name and publish date.
+@Composable
+private fun EpisodeNames(item: QueueEpisode) {
+    val colors = MaterialTheme.colorScheme
+    val episode = item.episode
+    Text(
+        text = item.podcastTitle.uppercase(),
+        color = colors.onSurfaceVariant,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.2.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        text = episode.title,
+        color = colors.onBackground,
+        fontSize = 21.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 27.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+    )
+    // The publish date, styled like the podcast name.
+    val publishedAt = episode.publishedAt
+    if (publishedAt != null) {
+        Text(
+            text = publishDateFormatter.format(Instant.ofEpochMilli(publishedAt).atZone(ZoneId.systemDefault()))
+                .uppercase(),
+            color = colors.onSurfaceVariant,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.2.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+        )
     }
 }
 

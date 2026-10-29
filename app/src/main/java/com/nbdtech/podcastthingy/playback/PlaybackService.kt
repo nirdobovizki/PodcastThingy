@@ -53,6 +53,13 @@ class PlaybackService : MediaSessionService() {
                 if (isPlaying) startSavingPosition(player) else savePositionJob?.cancel()
             }
 
+            // An episode that plays to the end is marked played and the next one in the queue plays.
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED) return
+                val episodeId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+                scope.launch { app.queuePlayer.finish(player, episodeId) }
+            }
+
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo,
@@ -101,6 +108,8 @@ class PlaybackService : MediaSessionService() {
 
     // Saved in the app's scope so the write finishes even while the service is being destroyed.
     private fun savePosition(player: Player) {
+        // A finished episode starts from the beginning next time; finishing it resets the position.
+        if (player.playbackState == Player.STATE_ENDED) return
         val episodeId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         val positionMs = player.currentPosition
         val app = application as PodcastThingyApp

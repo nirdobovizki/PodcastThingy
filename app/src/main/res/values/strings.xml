@@ -21,6 +21,9 @@
     <string name="playback_speed">Playback speed %1$s×</string>
     <string name="speed_value">%1$s×</string>
     <string name="not_interested">Not interested</string>
+    <string name="missing_file_title">Episode file not found</string>
+    <string name="missing_file_message">It may have been deleted from the device. Download it again, or skip to the next episode.</string>
+    <string name="download_again">Download again</string>
     <string name="now_playing">Now Playing</string>
     <string name="not_interested_episode">Not interested: %1$s</string>
     <string name="queue_removed">Removed “%1$s”</string>
@@ -87,6 +90,7 @@
     <string name="debug_mark_played">Mark as played</string>
     <string name="debug_fake_download">Make it look downloaded</string>
     <string name="debug_remove_fake_download">Make it look not downloaded</string>
+    <string name="debug_delete_file">Delete its downloaded file</string>
     <string name="debug_add_broken_feed">Add a podcast whose feed fails</string>
     <string name="debug_fail_downloads">Mark every podcast\'s last download as failed</string>
     <string name="debug_clear_errors">Clear all podcast errors</string>

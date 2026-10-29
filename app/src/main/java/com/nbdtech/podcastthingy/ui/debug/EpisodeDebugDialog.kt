@@ -14,7 +14,8 @@ import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import kotlinx.coroutines.launch
 
 // Debug builds only: long-press an episode in the Episode List to fake states the app can't reach yet
-// (played needs the player, step 8; on device needs downloading, step 6). Removed after step 15.
+// (played needs the player, step 8; on device needs downloading, step 6) or that are hard to cause (a downloaded
+// file deleted from outside the app, step 9). Removed after step 15.
 @Composable
 fun EpisodeDebugDialog(repository: PodcastRepository, episode: EpisodeEntity, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -35,6 +36,9 @@ fun EpisodeDebugDialog(repository: PodcastRepository, episode: EpisodeEntity, on
                 }
                 DebugAction(stringResource(R.string.debug_remove_fake_download)) {
                     run { repository.setFakeDownloaded(episode.id, false) }
+                }
+                DebugAction(stringResource(R.string.debug_delete_file)) {
+                    run { repository.deleteFileForTesting(episode.id) }
                 }
             }
         },

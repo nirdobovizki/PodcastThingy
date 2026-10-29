@@ -182,6 +182,11 @@ fun AppNavHost(
                     onSeekForward = playback::seekForward,
                     onSeekTo = playback::seekTo,
                     onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
+                    onPrevious = playback::previous,
+                    onNext = playback::next,
+                    onNotInterested = playback::notInterested,
+                    onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
+                    onPause = playback::pause,
                 )
             }
             composable(Routes.PODCASTS) {

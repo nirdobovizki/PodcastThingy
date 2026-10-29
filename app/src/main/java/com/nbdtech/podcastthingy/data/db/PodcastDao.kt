@@ -56,10 +56,17 @@ abstract class PodcastDao {
            FROM episodes JOIN podcasts ON podcasts.id = episodes.podcastId
            WHERE episodes.id = :episodeId""",
     )
-    abstract fun observeEpisodeWithPodcast(episodeId: Long): Flow<QueueEpisode?>
+    abstract suspend fun episodeWithPodcast(episodeId: Long): QueueEpisode?
 
     @Query("UPDATE episodes SET positionMs = :positionMs WHERE id = :episodeId")
     abstract suspend fun savePosition(episodeId: Long, positionMs: Long)
+
+    @Query("SELECT id FROM episodes WHERE filePath IS NOT NULL")
+    abstract suspend fun downloadedEpisodeIds(): List<Long>
+
+    /** The episode's file is gone: it's no longer on the device. */
+    @Query("UPDATE episodes SET filePath = NULL WHERE id = :episodeId")
+    abstract suspend fun clearFilePath(episodeId: Long)
 
     /** Skip all queued episodes of a podcast: they leave the queue as played. */
     @Query("UPDATE episodes SET played = 1 WHERE podcastId = :podcastId AND filePath IS NOT NULL AND played = 0")

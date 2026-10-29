@@ -13,6 +13,7 @@ import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
 import com.nbdtech.podcastthingy.data.queue.QueueItem
+import com.nbdtech.podcastthingy.data.queue.QueueNavigation
 import com.nbdtech.podcastthingy.data.queue.QueueOrder
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
@@ -62,27 +63,100 @@ class PodcastRepository(
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
 
     /**
-     * The queue in playback order, recalculated whenever it changes, with the current episode pinned on top. Skipped
-     * episodes arrive with Next in step 9.
+     * The queue in playback order, recalculated whenever it changes, with the current episode pinned on top and
+     * episodes skipped with Next pushed down. A queued episode whose file is missing leaves the queue, except the one
+     * on top: the Player shows it with an error instead.
      */
-    val queue: Flow<List<QueueEpisode>> =
-        combine(dao.observeQueueEpisodes(), playbackPrefs.currentEpisodeId) { episodes, currentEpisodeId ->
-            val byId = episodes.associateBy { it.episode.id }
-            val items = episodes.map { QueueItem(it.episode.id, it.episode.podcastId, it.episode.publishedAt) }
-            QueueOrder.order(items, QUEUE_SPACING, currentEpisodeId, skippedEpisodeIds = emptyList(), SKIP_PUSH_DOWN)
-                .map { id -> byId.getValue(id) }
-        }
+    val queue: Flow<List<QueueEpisode>> = combine(
+        dao.observeQueueEpisodes(),
+        playbackPrefs.currentEpisodeId,
+        playbackPrefs.skippedEpisodeIds,
+    ) { episodes, currentEpisodeId, skippedEpisodeIds ->
+        val byId = episodes.associateBy { it.episode.id }
+        val order = QueueOrder.order(
+            queueItems(episodes),
+            QUEUE_SPACING,
+            currentEpisodeId,
+            skippedEpisodeIds,
+            SKIP_PUSH_DOWN,
+        )
+        val ordered = order.map { id -> byId.getValue(id) }
+        removeMissingFiles(ordered.drop(1))
+        ordered
+    }
 
     /** The episode the Player shows: the queue's top, which is the current episode while it's queued. */
     val playerEpisode: Flow<QueueEpisode?> = queue.map { it.firstOrNull() }
 
     /** One episode with its podcast's title and cover, or null when it doesn't exist. */
-    suspend fun episodeWithPodcast(episodeId: Long): QueueEpisode? =
-        dao.observeEpisodeWithPodcast(episodeId).first()
+    suspend fun episodeWithPodcast(episodeId: Long): QueueEpisode? = dao.episodeWithPodcast(episodeId)
 
     /** Where playback of the episode stopped; it resumes there. */
     suspend fun savePosition(episodeId: Long, positionMs: Long) {
         dao.savePosition(episodeId, positionMs)
+    }
+
+    /** Next: [currentEpisodeId] stays queued but is pushed down. Returns the episode to play, or null for none. */
+    suspend fun skipToNext(currentEpisodeId: Long): Long? {
+        val result = QueueNavigation.next(
+            queueItems(dao.observeQueueEpisodes().first()),
+            currentEpisodeId,
+            playbackPrefs.skippedEpisodeIds.first(),
+            QUEUE_SPACING,
+            SKIP_PUSH_DOWN,
+        )
+        playbackPrefs.setSkippedEpisodeIds(result.skipped)
+        return result.nextEpisodeId
+    }
+
+    /**
+     * The episode finished, or the user isn't interested: it's marked played and leaves the queue. Returns the
+     * episode to play next, or null when the queue is empty.
+     */
+    suspend fun finishEpisode(episodeId: Long): Long? {
+        // The next episode is chosen while the finished one is still queued, so spacing counts it.
+        val items = queueItems(dao.observeQueueEpisodes().first())
+        val skipped = playbackPrefs.skippedEpisodeIds.first()
+        val nextEpisodeId = QueueNavigation.afterFinishing(items, episodeId, skipped, QUEUE_SPACING, SKIP_PUSH_DOWN)
+        dao.setPlayed(episodeId, true)
+        // Previous starts it again from the beginning.
+        dao.savePosition(episodeId, 0)
+        return nextEpisodeId
+    }
+
+    /**
+     * Previous: the most recently played episode still on the device. It's marked not played if it was played, so
+     * it rejoins the queue (on top, once it's the current episode). Returns null when there's nothing to go back to.
+     */
+    suspend fun previousEpisode(currentEpisodeId: Long?): Long? {
+        val available = dao.downloadedEpisodeIds().toSet()
+        val result = QueueNavigation.previous(playbackPrefs.history.first(), currentEpisodeId, available)
+        playbackPrefs.setHistory(result.history)
+        val previousEpisodeId = result.previousEpisodeId ?: return null
+        dao.setPlayed(previousEpisodeId, false)
+        return previousEpisodeId
+    }
+
+    /** Records that [episodeId] was playing before another episode took its place, for Previous. */
+    suspend fun addToHistory(episodeId: Long) {
+        playbackPrefs.setHistory(QueueNavigation.addToHistory(playbackPrefs.history.first(), episodeId))
+    }
+
+    /** "Download again" for an episode whose file is missing. */
+    suspend fun downloadAgain(episodeId: Long) {
+        dao.clearFilePath(episodeId)
+        requestDownload(episodeId)
+    }
+
+    private fun queueItems(episodes: List<QueueEpisode>): List<QueueItem> =
+        episodes.map { QueueItem(it.episode.id, it.episode.podcastId, it.episode.publishedAt) }
+
+    // A file deleted outside the app: the episode is no longer on the device, so it leaves the queue.
+    private suspend fun removeMissingFiles(episodes: List<QueueEpisode>) {
+        val missing = withContext(Dispatchers.IO) {
+            episodes.filter { item -> item.episode.filePath?.let { !File(it).exists() } ?: false }
+        }
+        missing.forEach { dao.clearFilePath(it.episode.id) }
     }
 
     /** Delete from the queue (same as "not interested"): marks the episode as played. */
@@ -159,6 +233,12 @@ class PodcastRepository(
     /** Cancel all downloads: clears every waiting download. The caller stops the running download. */
     suspend fun clearPendingDownloads() {
         dao.clearPendingDownloads()
+    }
+
+    /** Debug menu only: deletes the episode's file but not its record, as if it were deleted outside the app. */
+    suspend fun deleteFileForTesting(episodeId: Long) {
+        val filePath = dao.episodeWithPodcast(episodeId)?.episode?.filePath ?: return
+        withContext(Dispatchers.IO) { File(filePath).delete() }
     }
 
     /** Debug menu only: makes the episode look downloaded without a real file. */
@@ -292,6 +372,8 @@ class PodcastRepository(
         if (succeeded) {
             dao.setDownloaded(episode.id, file.absolutePath)
             dao.setPodcastDownloadFailed(episode.podcastId, false)
+            // New downloads end skips: the queue is recalculated from the plain rules.
+            playbackPrefs.setSkippedEpisodeIds(emptyList())
             // The episode's own cover is saved with it; without one it shows the podcast's.
             val artworkUrl = episode.artworkUrl
             if (artworkUrl != null) {

@@ -30,6 +30,10 @@ val PlaceholderIcon = Color(0xFF54545E)
 val CoverPlaceholderLight = Color(0xFF2A2A33)
 val CoverPlaceholderDark = Color(0xFF1C1C22)
 
+// Player error card for a missing episode file.
+val MissingFileCardBackground = Color(0xFF3A1E1C)
+val MissingFileCardText = Color(0xFFE3C9C6)
+
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)
