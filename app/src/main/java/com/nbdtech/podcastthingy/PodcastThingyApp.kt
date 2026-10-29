@@ -31,7 +31,7 @@ class PodcastThingyApp : Application() {
     /** Work that should outlive any one screen or service. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this) }
+    val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this, appScope) }
 
     val playbackPrefs: PlaybackPrefs by lazy { PlaybackPrefs(this) }
 

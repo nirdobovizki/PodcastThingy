@@ -71,4 +71,35 @@ class DownloadRulesTest {
         assertNull(DownloadRules.percent(500, -1))
         assertNull(DownloadRules.percent(500, 0))
     }
+
+    private val running = QueuedRun(QueuedRun.Status.RUNNING, refreshFeeds = false)
+    private val waiting = QueuedRun(QueuedRun.Status.WAITING, refreshFeeds = false)
+    private val waitingFull = QueuedRun(QueuedRun.Status.WAITING, refreshFeeds = true)
+    private val finishedFull = QueuedRun(QueuedRun.Status.FINISHED, refreshFeeds = true)
+
+    @Test
+    fun requestWhileARunIsGoingIsAppended() {
+        assertEquals(QueueRequest(append = true, refreshFeeds = false), DownloadRules.queueRequest(listOf(running, waiting), false))
+    }
+
+    @Test
+    fun requestWithNothingQueuedStartsANewRun() {
+        assertEquals(QueueRequest(append = false, refreshFeeds = true), DownloadRules.queueRequest(emptyList(), true))
+    }
+
+    @Test
+    fun requestReplacesARunWaitingToRetry() {
+        // A run killed with the app waits to retry, longer each time; appending would wait behind it.
+        assertEquals(QueueRequest(append = false, refreshFeeds = false), DownloadRules.queueRequest(listOf(waiting), false))
+    }
+
+    @Test
+    fun replacingAWaitingFullDownloadKeepsUpdatingFeeds() {
+        assertEquals(QueueRequest(append = false, refreshFeeds = true), DownloadRules.queueRequest(listOf(waitingFull), false))
+    }
+
+    @Test
+    fun finishedFullDownloadDoesNotMakeTheNextOneUpdateFeeds() {
+        assertEquals(QueueRequest(append = false, refreshFeeds = false), DownloadRules.queueRequest(listOf(finishedFull), false))
+    }
 }

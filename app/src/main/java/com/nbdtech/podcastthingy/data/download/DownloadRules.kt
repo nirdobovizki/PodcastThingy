@@ -36,4 +36,23 @@ object DownloadRules {
     /** Null when the total size isn't known. */
     fun percent(downloadedBytes: Long, totalBytes: Long): Int? =
         if (totalBytes <= 0) null else (downloadedBytes * FULL_PERCENT / totalBytes).toInt()
+
+    /**
+     * A request while a run is going is appended, so it runs right after and picks up anything the current run
+     * missed. Otherwise it replaces any run still waiting: a run killed with the app waits to retry, longer after each
+     * kill, and a request appended behind it would wait too. A waiting full download stays a full download.
+     */
+    fun queueRequest(queued: List<QueuedRun>, refreshFeeds: Boolean): QueueRequest {
+        if (queued.any { it.status == QueuedRun.Status.RUNNING }) return QueueRequest(append = true, refreshFeeds)
+        val waitingFullDownload = queued.any { it.status == QueuedRun.Status.WAITING && it.refreshFeeds }
+        return QueueRequest(append = false, refreshFeeds = refreshFeeds || waitingFullDownload)
+    }
 }
+
+/** A download run already in the queue. */
+data class QueuedRun(val status: Status, val refreshFeeds: Boolean) {
+    enum class Status { RUNNING, WAITING, FINISHED }
+}
+
+/** How to queue a new download run: [append] it after the queued ones, or replace them. */
+data class QueueRequest(val append: Boolean, val refreshFeeds: Boolean)
