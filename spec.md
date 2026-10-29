@@ -38,7 +38,9 @@ Main screen. Available on both phone and Android Auto, with different control se
 **Android Auto constraints:**
 
 - Android Auto uses a fixed media template (standard playback controls + a limited number of custom action icons). Skip-forward, skip-backward, speed control, and "not interested" are all custom actions — four in total, competing for a small number of icon slots (typically \~3-4 depending on head unit/screen size); some may end up in an overflow menu or be unavailable depending on the car.
-- **Open question (deferred):** priority order for which custom actions get a direct icon vs. overflow, to be decided after testing in an actual car.
+- The custom actions' order is set by the Android Auto priority setting, since some head units show only 3 of them; the ones first in the order get a direct icon:
+  - Speed (the default): skip backward, playback speed, skip forward, not interested.
+  - Skip: skip backward, skip forward, not interested, playback speed.
 - Cover image, title/subtitle, and the progress/seek bar are natively supported by the Android Auto media template.
 - Playback speed has no native widget in Android Auto; it will be one custom action that cycles through preset speeds.
 
@@ -145,6 +147,7 @@ Contains all configurable values plus OPML import/export.
 | Minimum free storage before deleting old episodes to make room | 5 GB |
 | Normalize volume | On |
 | Auto-play on Android Auto | On |
+| Android Auto priority (hint: "Some head units show only 3 buttons"): Speed or Skip — the order of the Android Auto custom actions (see Player) | Speed |
 
 **Other settings-screen features:**
 
@@ -264,5 +267,5 @@ The mockups are on the [design canvas](https://claude.ai/artifact/5UbmF3QGHgKpq1
 
 ## Open questions / deferred decisions
 
-- [ ] Android Auto custom-action icon allocation (skip-forward, skip-backward, speed, not-interested) — priority order for direct icon vs. overflow, to be decided after testing in an actual car.
+- [x] Android Auto custom-action icon allocation (skip-forward, skip-backward, speed, not-interested) — priority order for direct icon vs. overflow. Decided: configurable with the Android Auto priority setting.
 - [ ] Volume normalization implementation approach (e.g., per-episode loudness analysis at download time vs. real-time dynamic normalization) — a technical design decision, not a spec/UI one.
