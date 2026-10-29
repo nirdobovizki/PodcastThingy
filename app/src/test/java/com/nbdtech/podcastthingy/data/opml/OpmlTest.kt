@@ -123,6 +123,7 @@ class OpmlTest {
 
         assertEquals(listOf("https://a", "https://c"), plan.newFeeds.map { it.feedUrl })
         assertEquals(1, plan.alreadySubscribed)
+        assertEquals(3, plan.totalInFile)
     }
 
     @Test
@@ -130,5 +131,6 @@ class OpmlTest {
         val plan = OpmlImportPlan.create(emptyList(), subscribedFeedUrls = setOf("https://b"))
         assertEquals(0, plan.newFeeds.size)
         assertEquals(0, plan.alreadySubscribed)
+        assertEquals(0, plan.totalInFile)
     }
 }

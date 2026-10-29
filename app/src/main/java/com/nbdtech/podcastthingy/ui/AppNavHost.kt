@@ -5,9 +5,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -23,9 +24,8 @@ import com.nbdtech.podcastthingy.ui.player.PlayerScreen
 import com.nbdtech.podcastthingy.ui.podcasts.PodcastsPlaceholderScreen
 import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
+import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
 import com.nbdtech.podcastthingy.ui.settings.SettingsPlaceholderScreen
-import com.nbdtech.podcastthingy.ui.settings.shareOpml
-import kotlinx.coroutines.launch
 
 object Routes {
     const val PLAYER = "player"
@@ -51,14 +51,14 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
     val podcasts by repository.podcasts.collectAsState(initial = emptyList())
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    var exportingOpml by remember { mutableStateOf(false) }
     // Any file type, because OPML files are often labeled as plain XML or as unknown binary.
     val pickOpmlFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) opmlImporter.open(uri)
     }
 
     OpmlImportDialog(opmlImporter)
+    if (exportingOpml) OpmlExportDialog(repository, onClose = { exportingOpml = false })
 
     NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = modifier) {
         composable(Routes.PLAYER) {
@@ -96,7 +96,7 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
             SettingsPlaceholderScreen(
                 onBack = goBack,
                 onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
-                onExportOpml = { scope.launch { shareOpml(context, repository) } },
+                onExportOpml = { exportingOpml = true },
             )
         }
     }

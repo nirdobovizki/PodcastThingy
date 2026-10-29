@@ -45,17 +45,11 @@ fun OpmlImportDialog(importer: OpmlImporter) {
             confirmButton = { DialogButton(stringResource(R.string.opml_import_button), importer::confirm) },
             dismissButton = { DialogButton(stringResource(R.string.cancel), importer::dismiss) },
         ) {
-            val newCount = current.plan.newFeeds.size
+            val totalCount = current.plan.totalInFile
             val alreadyCount = current.plan.alreadySubscribed
-            Column {
-                Text(pluralStringResource(R.plurals.opml_confirm_new, newCount, newCount))
-                if (alreadyCount > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.opml_confirm_already, alreadyCount, alreadyCount),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
+            var message = pluralStringResource(R.plurals.opml_confirm_in_file, totalCount, totalCount)
+            if (alreadyCount > 0) message += " " + stringResource(R.string.opml_confirm_already, alreadyCount)
+            Text(message)
         }
         is OpmlImportState.Running -> ImportDialog(
             title = stringResource(R.string.opml_running_title),
@@ -91,13 +85,11 @@ private fun FinishedMessage(result: OpmlImportState.Finished) {
             Text(stringResource(R.string.opml_finished_empty))
             return@Column
         }
-        Text(pluralStringResource(R.plurals.opml_finished_added, result.added, result.added))
+        var message = pluralStringResource(R.plurals.opml_finished_imported, result.added, result.added)
         if (result.alreadySubscribed > 0) {
-            Text(
-                pluralStringResource(R.plurals.opml_finished_already, result.alreadySubscribed, result.alreadySubscribed),
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            message += stringResource(R.string.opml_finished_skipped, result.alreadySubscribed)
         }
+        Text(message)
         if (failedCount > 0) {
             Text(
                 pluralStringResource(R.plurals.opml_finished_failed, failedCount, failedCount) + "\n" +

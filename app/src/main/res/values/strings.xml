@@ -38,29 +38,29 @@
     <string name="import_opml">Import OPML</string>
     <string name="export_opml">Export OPML</string>
     <string name="opml_export_subject">Podcast Thingy subscriptions</string>
+    <string name="opml_export_choice">Save the subscriptions to a file in Downloads, or share them?</string>
+    <string name="opml_export_save">Save to file</string>
+    <string name="opml_export_share">Share</string>
+    <string name="opml_export_saved">Saved to %1$s</string>
+    <string name="opml_export_save_failed">Couldn\'t save the file.</string>
+    <string name="opml_export_permission_denied">Saving to Downloads needs storage permission.</string>
     <string name="opml_unreadable">Couldn\'t read this file. Make sure it\'s an OPML subscription list.</string>
     <string name="opml_confirm_title">Import podcasts?</string>
     <string name="opml_import_button">Import</string>
-    <plurals name="opml_confirm_new">
-        <item quantity="one">Subscribe to %1$d podcast from this file.</item>
-        <item quantity="other">Subscribe to %1$d podcasts from this file.</item>
+    <plurals name="opml_confirm_in_file">
+        <item quantity="one">%1$d subscription in the file.</item>
+        <item quantity="other">%1$d subscriptions in the file.</item>
     </plurals>
-    <plurals name="opml_confirm_already">
-        <item quantity="one">%1$d podcast is already subscribed and will be skipped.</item>
-        <item quantity="other">%1$d podcasts are already subscribed and will be skipped.</item>
-    </plurals>
+    <string name="opml_confirm_already">Out of them, %1$d already subscribed.</string>
     <string name="opml_running_title">Importing podcasts</string>
     <string name="opml_running_progress">Subscribing to %1$d of %2$d…</string>
     <string name="opml_finished_title">Import finished</string>
     <string name="opml_finished_empty">The file has no podcasts.</string>
-    <plurals name="opml_finished_added">
-        <item quantity="one">Subscribed to %1$d podcast.</item>
-        <item quantity="other">Subscribed to %1$d podcasts.</item>
+    <plurals name="opml_finished_imported">
+        <item quantity="one">%1$d subscription imported</item>
+        <item quantity="other">%1$d subscriptions imported</item>
     </plurals>
-    <plurals name="opml_finished_already">
-        <item quantity="one">%1$d podcast was already subscribed.</item>
-        <item quantity="other">%1$d podcasts were already subscribed.</item>
-    </plurals>
+    <string name="opml_finished_skipped">, %1$d skipped (already subscribed)</string>
     <plurals name="opml_finished_failed">
         <item quantity="one">Couldn\'t load %1$d podcast:</item>
         <item quantity="other">Couldn\'t load %1$d podcasts:</item>

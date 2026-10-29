@@ -64,6 +64,11 @@ object OpmlWriter {
 
 /** What importing an OPML file will do: the feeds to subscribe to, and how many are already subscribed. */
 data class OpmlImportPlan(val newFeeds: List<OpmlFeed>, val alreadySubscribed: Int) {
+
+    /** Distinct feeds in the file. */
+    val totalInFile: Int
+        get() = newFeeds.size + alreadySubscribed
+
     companion object {
         fun create(fileFeeds: List<OpmlFeed>, subscribedFeedUrls: Set<String>): OpmlImportPlan {
             val uniqueFeeds = fileFeeds.distinctBy { it.feedUrl }
