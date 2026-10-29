@@ -11,9 +11,12 @@
     <!-- Playback keeps going in the background as a media playback foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- usesCleartextTraffic: many feeds and episode files are still on http:// URLs. They're tried over https
+         first (HttpsFirstInterceptor) and only fetched over plain http when that fails. -->
     <application
         android:name=".PodcastThingyApp"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

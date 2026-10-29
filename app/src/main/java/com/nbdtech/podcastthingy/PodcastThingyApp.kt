@@ -5,6 +5,8 @@ import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import com.nbdtech.podcastthingy.data.net.HttpsFirstInterceptor
+import com.nbdtech.podcastthingy.data.net.UserAgentInterceptor
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
@@ -23,6 +25,7 @@ class PodcastThingyApp : Application() {
         const val COVERS_DIRECTORY = "covers"
         const val COVER_HTTP_CACHE_DIRECTORY = "cover-http"
         const val COVER_HTTP_CACHE_BYTES = 20L * 1024 * 1024
+        const val USER_AGENT_PREFIX = "PodcastThingy/"
     }
 
     /** Work that should outlive any one screen or service. */
@@ -33,13 +36,17 @@ class PodcastThingyApp : Application() {
     val playbackPrefs: PlaybackPrefs by lazy { PlaybackPrefs(this) }
 
     val repository: PodcastRepository by lazy {
+        val http = OkHttpClient.Builder()
+            .addInterceptor(UserAgentInterceptor(USER_AGENT_PREFIX + BuildConfig.VERSION_NAME))
+            .addInterceptor(HttpsFirstInterceptor())
+            .build()
         // Covers get their own client with an HTTP cache, so refreshing a cover only downloads it if it changed.
-        val coverHttp = OkHttpClient.Builder()
+        val coverHttp = http.newBuilder()
             .cache(Cache(File(cacheDir, COVER_HTTP_CACHE_DIRECTORY), COVER_HTTP_CACHE_BYTES))
             .build()
         PodcastRepository(
             AppDatabase.create(this).podcastDao(),
-            OkHttpClient(),
+            http,
             File(filesDir, EPISODES_DIRECTORY),
             CoverStore(File(filesDir, COVERS_DIRECTORY), coverHttp),
             downloadScheduler,
