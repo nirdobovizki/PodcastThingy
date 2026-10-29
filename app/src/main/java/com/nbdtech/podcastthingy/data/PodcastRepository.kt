@@ -1,0 +1,75 @@
+package com.nbdtech.podcastthingy.data
+
+import android.util.Xml
+import com.nbdtech.podcastthingy.data.db.EpisodeEntity
+import com.nbdtech.podcastthingy.data.db.PodcastDao
+import com.nbdtech.podcastthingy.data.db.PodcastEntity
+import com.nbdtech.podcastthingy.data.feed.ParsedFeed
+import com.nbdtech.podcastthingy.data.feed.RssParser
+import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
+import com.nbdtech.podcastthingy.data.search.SearchResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+
+class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpClient) {
+
+    val podcasts: Flow<List<PodcastEntity>> = dao.observePodcasts()
+
+    val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
+
+    /** Throws IOException on network failure, JSONException on an unreadable response. */
+    suspend fun search(term: String): List<SearchResult> = withContext(Dispatchers.IO) {
+        get(ItunesSearchParser.searchUrl(term)) { response ->
+            ItunesSearchParser.parse(responseBody(response).string())
+        }
+    }
+
+    /** Throws IOException on network failure, XmlPullParserException on an unreadable feed. */
+    suspend fun fetchFeed(feedUrl: String): ParsedFeed = withContext(Dispatchers.IO) {
+        get(feedUrl) { response ->
+            responseBody(response).byteStream().use { RssParser.parse(Xml.newPullParser(), it) }
+        }
+    }
+
+    /**
+     * Stores the podcast and all its episodes, all as not played. [fallbackArtworkUrl] is used when the feed has no
+     * artwork. Does nothing when already subscribed.
+     */
+    suspend fun subscribe(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?) {
+        val podcast = PodcastEntity(
+            feedUrl = feedUrl,
+            title = feed.title,
+            author = feed.author,
+            description = feed.description,
+            artworkUrl = feed.artworkUrl ?: fallbackArtworkUrl,
+        )
+        val episodes = feed.episodes.map {
+            EpisodeEntity(
+                podcastId = 0,
+                guid = it.guid,
+                title = it.title,
+                publishedAt = it.publishedAt,
+                durationSeconds = it.durationSeconds,
+                audioUrl = it.audioUrl,
+            )
+        }
+        dao.insertPodcastWithEpisodes(podcast, episodes)
+    }
+
+    private fun <T> get(url: String, read: (Response) -> T): T {
+        val request = Request.Builder().url(url).build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} from $url")
+            return read(response)
+        }
+    }
+
+    private fun responseBody(response: Response) =
+        response.body ?: throw IOException("Empty response from ${response.request.url}")
+}

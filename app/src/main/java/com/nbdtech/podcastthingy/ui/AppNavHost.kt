@@ -1,16 +1,22 @@
 package com.nbdtech.podcastthingy.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.ui.common.PlaceholderScreen
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
 import com.nbdtech.podcastthingy.ui.podcasts.PodcastsPlaceholderScreen
+import com.nbdtech.podcastthingy.ui.search.SearchScreen
+import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 
 object Routes {
     const val PLAYER = "player"
@@ -30,9 +36,10 @@ private fun NavController.openOverPlayer(route: String) {
 }
 
 @Composable
-fun AppNavHost(modifier: Modifier = Modifier) {
+fun AppNavHost(repository: PodcastRepository, modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
+    val podcasts by repository.podcasts.collectAsState(initial = emptyList())
 
     NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = modifier) {
         composable(Routes.PLAYER) {
@@ -46,6 +53,7 @@ fun AppNavHost(modifier: Modifier = Modifier) {
         }
         composable(Routes.PODCASTS) {
             PodcastsPlaceholderScreen(
+                podcastNames = podcasts.map { it.title },
                 onBack = goBack,
                 onDownloadNow = {},
                 onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
@@ -53,7 +61,7 @@ fun AppNavHost(modifier: Modifier = Modifier) {
             )
         }
         composable(Routes.SEARCH) {
-            PlaceholderScreen(stringResource(R.string.search), stringResource(R.string.placeholder_search), goBack)
+            SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
         }
         composable(Routes.EPISODE_LIST) {
             PlaceholderScreen(

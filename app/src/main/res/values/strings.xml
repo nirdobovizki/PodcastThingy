@@ -15,10 +15,20 @@
 
     <string name="placeholder_player">Nothing playing yet.\nThe player arrives in step 8.</string>
     <string name="placeholder_podcasts">Placeholder. The real Podcasts screen arrives in step 4.</string>
-    <string name="placeholder_search">Placeholder. Search arrives in step 2.</string>
     <string name="placeholder_episode_list">Placeholder. The Episode List arrives in step 5.</string>
     <string name="placeholder_queue">Placeholder. The Queue arrives in step 7.</string>
     <string name="placeholder_settings">Placeholder. Settings arrive in step 12.</string>
-    <string name="example_podcast">Example podcast</string>
-    <string name="example_podcast_subtitle">Tap to open its Episode List</string>
+    <string name="no_subscriptions">No subscriptions yet. Tap + to find a podcast.</string>
+
+    <string name="search_podcasts">Search podcasts</string>
+    <string name="search_hint">Search by podcast name or keyword.</string>
+    <string name="search_error">Couldn\'t reach the podcast directory. Check your connection and try again.</string>
+    <string name="search_no_results">No podcasts found.</string>
+    <string name="back_to_results">Back to results</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Subscribed</string>
+    <string name="episodes_header">Episodes</string>
+    <string name="feed_error">Couldn\'t load this podcast\'s feed.</string>
+    <string name="retry">Retry</string>
+    <string name="download_episode">Download %1$s</string>
 </resources>

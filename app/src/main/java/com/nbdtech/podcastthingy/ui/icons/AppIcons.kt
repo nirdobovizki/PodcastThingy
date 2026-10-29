@@ -37,6 +37,15 @@ object AppIcons {
 
     val Add: ImageVector = strokeIcon("Add", 2.4f, "M12,5v14M5,12h14")
 
+    val Search: ImageVector = strokeIcon(
+        "Search",
+        1.8f,
+        "M11,4a7,7 0 1 0 0,14a7,7 0 1 0 0,-14z",
+        "M20,20L15.7,15.7",
+    )
+
+    val Check: ImageVector = strokeIcon("Check", 2.2f, "M5,12L10,17L19,6")
+
     val NotInterested: ImageVector = fillIcon(
         "NotInterested",
         "M3,5v14l7,-7z",

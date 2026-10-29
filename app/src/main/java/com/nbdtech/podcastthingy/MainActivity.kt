@@ -27,7 +27,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             PodcastThingyTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppNavHost(modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars))
+                    AppNavHost(
+                        repository = (application as PodcastThingyApp).repository,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
+                    )
                 }
             }
         }

@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,9 +29,10 @@ import com.nbdtech.podcastthingy.ui.common.PlaceholderMessage
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 
-// Temporary Podcasts screen: a "+" to Search and one fake row to the Episode List.
+// Temporary Podcasts screen: a "+" to Search and the subscribed podcasts' names, each opening the Episode List.
 @Composable
 fun PodcastsPlaceholderScreen(
+    podcastNames: List<String>,
     onBack: () -> Unit,
     onDownloadNow: () -> Unit,
     onAddPodcast: () -> Unit,
@@ -58,33 +60,29 @@ fun PodcastsPlaceholderScreen(
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenEpisodeList)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(colors.surfaceVariant, RoundedCornerShape(12.dp)),
-            )
-            Column(modifier = Modifier.padding(start = 14.dp)) {
-                Text(
-                    text = stringResource(R.string.example_podcast),
-                    color = colors.onBackground,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(R.string.example_podcast_subtitle),
-                    color = colors.onSurfaceVariant,
-                    fontSize = 12.sp,
-                )
+        if (podcastNames.isEmpty()) {
+            PlaceholderMessage(stringResource(R.string.no_subscriptions), Modifier.weight(1f))
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(podcastNames) { name ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenEpisodeList)
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = name,
+                            color = colors.onBackground,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    HorizontalDivider(color = colors.surfaceVariant)
+                }
             }
         }
-        HorizontalDivider(color = colors.surfaceVariant)
-        PlaceholderMessage(stringResource(R.string.placeholder_podcasts))
+        PlaceholderMessage(stringResource(R.string.placeholder_podcasts), Modifier.weight(0.4f))
     }
 }
