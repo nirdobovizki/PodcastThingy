@@ -60,8 +60,6 @@
     <string name="banner_downloading">Downloading %1$d of %2$d · %3$s</string>
     <string name="banner_updating_feeds">Updating feed %1$d of %2$d</string>
     <string name="cancel_downloads_message">Do you want to cancel all downloads?</string>
-    <string name="cancel_downloads_confirm">Cancel downloads</string>
-    <string name="keep_downloading">Keep downloading</string>
     <string name="banner_percent">%1$d%%</string>
     <string name="not_on_wifi_title">Not on Wi-Fi</string>
     <string name="not_on_wifi_message">Download over mobile data?</string>

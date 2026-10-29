@@ -205,12 +205,12 @@ private fun CancelDownloadsDialog(onKeepDownloading: () -> Unit, onCancelDownloa
         text = { Text(stringResource(R.string.cancel_downloads_message)) },
         confirmButton = {
             TextButton(onClick = onCancelDownloads) {
-                Text(stringResource(R.string.cancel_downloads_confirm), color = colors.error)
+                Text(stringResource(R.string.cancel), color = colors.error)
             }
         },
         dismissButton = {
             TextButton(onClick = onKeepDownloading) {
-                Text(stringResource(R.string.keep_downloading), color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.continue_button), color = colors.onSurfaceVariant)
             }
         },
     )
