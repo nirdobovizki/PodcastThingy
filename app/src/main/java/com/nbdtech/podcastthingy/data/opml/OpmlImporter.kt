@@ -86,12 +86,17 @@ class OpmlImporter(
 
     private suspend fun subscribeAll(plan: OpmlImportPlan) {
         var added = 0
+        // Feeds of podcasts already subscribed under another URL are only found once their feed is loaded.
+        var alreadySubscribed = plan.alreadySubscribed
         val failed = mutableListOf<String>()
         plan.newFeeds.forEachIndexed { index, feed ->
             mutableState.value = OpmlImportState.Running(done = index, total = plan.newFeeds.size)
             try {
-                repository.subscribe(feed.feedUrl, repository.fetchFeed(feed.feedUrl), fallbackArtworkUrl = null)
-                added++
+                if (repository.subscribe(feed.feedUrl, repository.fetchFeed(feed.feedUrl), fallbackArtworkUrl = null)) {
+                    added++
+                } else {
+                    alreadySubscribed++
+                }
             } catch (e: IOException) {
                 failed.add(feed.title)
             } catch (e: XmlPullParserException) {
@@ -101,6 +106,6 @@ class OpmlImporter(
                 failed.add(feed.title)
             }
         }
-        mutableState.value = OpmlImportState.Finished(added, plan.alreadySubscribed, failed)
+        mutableState.value = OpmlImportState.Finished(added, alreadySubscribed, failed)
     }
 }

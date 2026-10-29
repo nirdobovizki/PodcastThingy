@@ -12,6 +12,7 @@ import com.nbdtech.podcastthingy.data.download.DownloadStarter
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
+import com.nbdtech.podcastthingy.data.feed.SamePodcast
 import com.nbdtech.podcastthingy.data.queue.QueueItem
 import com.nbdtech.podcastthingy.data.queue.QueueNavigation
 import com.nbdtech.podcastthingy.data.queue.QueueOrder
@@ -294,18 +295,34 @@ class PodcastRepository(
     }
 
     /**
-     * Stores the podcast and all its episodes, all as not played, and downloads the newest ones.
-     * [fallbackArtworkUrl] is used when the feed has no artwork. Does nothing when already subscribed.
+     * The feed URL the podcast is subscribed under: [feedUrl] itself, or the URL of the same podcast subscribed under
+     * another address (see [SamePodcast]). Null when it isn't subscribed.
      */
-    suspend fun subscribe(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?) {
+    suspend fun subscribedFeedUrlOf(feedUrl: String, feed: ParsedFeed): String? {
+        val podcasts = dao.subscribedPodcasts()
+        if (podcasts.any { it.feedUrl == feedUrl }) return feedUrl
+        return podcasts
+            .filter { SamePodcast.sameTitle(feed.title, it.title) }
+            .firstOrNull { SamePodcast.matches(feed, it.title, dao.guidsOf(it.id)) }
+            ?.feedUrl
+    }
+
+    /**
+     * Stores the podcast and all its episodes, all as not played, and downloads the newest ones.
+     * [fallbackArtworkUrl] is used when the feed has no artwork. Returns false, doing nothing, when already
+     * subscribed, under this or another feed URL.
+     */
+    suspend fun subscribe(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?): Boolean {
+        if (subscribedFeedUrlOf(feedUrl, feed) != null) return false
         val subscribed = dao.subscribe(
             podcastEntity(feedUrl, feed, fallbackArtworkUrl),
             feed.episodes.map { episodeEntity(it) },
             NEW_SUBSCRIPTION_DOWNLOADS,
         )
-        if (!subscribed) return
+        if (!subscribed) return false
         downloads.startDownloads()
         dao.podcastByFeedUrl(feedUrl)?.let { refreshPodcastCover(it.id) }
+        return true
     }
 
     // Used by the download worker.

@@ -30,10 +30,16 @@ sealed interface ResultsState {
 sealed interface FeedState {
     data object Loading : FeedState
     data object Error : FeedState
-    data class Loaded(val feed: ParsedFeed) : FeedState
+    /** [subscribedFeedUrl] is the URL the podcast is already subscribed under, when it's another URL. */
+    data class Loaded(val feed: ParsedFeed, val subscribedFeedUrl: String?) : FeedState
 }
 
-data class DetailState(val result: SearchResult, val feed: FeedState)
+data class DetailState(val result: SearchResult, val feed: FeedState) {
+
+    /** The result's feed URL, or the one the same podcast is already subscribed under. */
+    val feedUrl: String
+        get() = (feed as? FeedState.Loaded)?.subscribedFeedUrl ?: result.feedUrl
+}
 
 class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
 
@@ -109,7 +115,7 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
         val current = detail ?: return
         val feed = (current.feed as? FeedState.Loaded)?.feed ?: return
         viewModelScope.launch {
-            repository.subscribe(current.result.feedUrl, feed, current.result.artworkUrl)
+            repository.subscribe(current.feedUrl, feed, current.result.artworkUrl)
         }
     }
 
@@ -121,7 +127,7 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
         val current = detail ?: return
         val feed = (current.feed as? FeedState.Loaded)?.feed ?: return
         viewModelScope.launch {
-            repository.requestDownloadWithoutSubscribing(current.result.feedUrl, feed, current.result.artworkUrl, guid)
+            repository.requestDownloadWithoutSubscribing(current.feedUrl, feed, current.result.artworkUrl, guid)
         }
     }
 
@@ -129,7 +135,8 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
         feedJob?.cancel()
         feedJob = viewModelScope.launch {
             val feed = try {
-                FeedState.Loaded(repository.fetchFeed(result.feedUrl))
+                val parsed = repository.fetchFeed(result.feedUrl)
+                FeedState.Loaded(parsed, repository.subscribedFeedUrlOf(result.feedUrl, parsed))
             } catch (e: IOException) {
                 FeedState.Error
             } catch (e: XmlPullParserException) {

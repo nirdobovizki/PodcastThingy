@@ -68,7 +68,7 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit) {
     if (detail == null) {
         ResultsView(viewModel, subscribedFeedUrls, onBack)
     } else {
-        val feedUrl = detail.result.feedUrl
+        val feedUrl = detail.feedUrl
         val storedEpisodes by remember(feedUrl) { viewModel.storedEpisodes(feedUrl) }.collectAsState(initial = emptyList())
         DetailView(
             detail = detail,

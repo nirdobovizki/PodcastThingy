@@ -84,6 +84,9 @@ abstract class PodcastDao {
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId")
     abstract suspend fun episodesOf(podcastId: Long): List<EpisodeEntity>
 
+    @Query("SELECT guid FROM episodes WHERE podcastId = :podcastId")
+    abstract suspend fun guidsOf(podcastId: Long): List<String>
+
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
     abstract suspend fun episodeByGuid(podcastId: Long, guid: String): EpisodeEntity?
 
