@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.ui.podcasts
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -198,6 +199,8 @@ private fun PodcastRow(
                     expanded = menuOpen,
                     onDismissRequest = onCloseMenu,
                     containerColor = colors.surfaceVariant,
+                    // Without a border the popup blends into the dark list behind it.
+                    border = BorderStroke(1.dp, colors.onSurfaceVariant),
                 ) {
                     MenuItem(stringResource(R.string.skip_all_queued), onSkipQueued)
                     MenuItem(stringResource(R.string.unsubscribe_menu), onUnsubscribe)
