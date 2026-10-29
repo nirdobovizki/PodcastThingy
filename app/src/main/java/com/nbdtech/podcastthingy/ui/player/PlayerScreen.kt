@@ -40,11 +40,17 @@ import com.nbdtech.podcastthingy.playback.PlaybackState
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 
 private const val SKIP_BACK_SECONDS = 10
 private const val SKIP_FORWARD_SECONDS = 30
 private const val MILLIS_PER_SECOND = 1000L
+
+private val publishDateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /**
  * The main screen. [episode] is the episode it shows (the queue's top, which is the current episode while it's
@@ -156,6 +162,23 @@ private fun PlayerControls(
                 .fillMaxWidth()
                 .padding(top = 6.dp),
         )
+        // The publish date, styled like the podcast name.
+        val publishedAt = episode.publishedAt
+        if (publishedAt != null) {
+            Text(
+                text = publishDateFormatter.format(Instant.ofEpochMilli(publishedAt).atZone(ZoneId.systemDefault()))
+                    .uppercase(),
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+            )
+        }
         SeekBar(
             fraction = fraction,
             onSeek = { newFraction -> onSeekTo(episode.id, (newFraction * durationMs).toLong()) },
