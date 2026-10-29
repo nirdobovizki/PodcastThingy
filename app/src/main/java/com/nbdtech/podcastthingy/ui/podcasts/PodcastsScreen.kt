@@ -41,6 +41,8 @@ import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.PlaceholderMessage
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
+import com.nbdtech.podcastthingy.ui.theme.PopupBackground
+import com.nbdtech.podcastthingy.ui.theme.PopupText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -198,7 +200,7 @@ private fun PodcastRow(
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = onCloseMenu,
-                    containerColor = colors.surfaceVariant,
+                    containerColor = PopupBackground,
                     // Without a border the popup blends into the dark list behind it.
                     border = BorderStroke(1.dp, colors.onSurfaceVariant),
                 ) {
@@ -236,7 +238,7 @@ private fun ErrorLine(text: String) {
 @Composable
 private fun MenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(label, color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp) },
+        text = { Text(label, color = PopupText, fontSize = 14.sp) },
         onClick = onClick,
     )
 }
