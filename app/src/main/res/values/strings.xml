@@ -32,4 +32,37 @@
     <string name="feed_error">Couldn\'t load this podcast\'s feed.</string>
     <string name="retry">Retry</string>
     <string name="download_episode">Download %1$s</string>
+
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="import_opml">Import OPML</string>
+    <string name="export_opml">Export OPML</string>
+    <string name="opml_export_subject">Podcast Thingy subscriptions</string>
+    <string name="opml_unreadable">Couldn\'t read this file. Make sure it\'s an OPML subscription list.</string>
+    <string name="opml_confirm_title">Import podcasts?</string>
+    <string name="opml_import_button">Import</string>
+    <plurals name="opml_confirm_new">
+        <item quantity="one">Subscribe to %1$d podcast from this file.</item>
+        <item quantity="other">Subscribe to %1$d podcasts from this file.</item>
+    </plurals>
+    <plurals name="opml_confirm_already">
+        <item quantity="one">%1$d podcast is already subscribed and will be skipped.</item>
+        <item quantity="other">%1$d podcasts are already subscribed and will be skipped.</item>
+    </plurals>
+    <string name="opml_running_title">Importing podcasts</string>
+    <string name="opml_running_progress">Subscribing to %1$d of %2$d…</string>
+    <string name="opml_finished_title">Import finished</string>
+    <string name="opml_finished_empty">The file has no podcasts.</string>
+    <plurals name="opml_finished_added">
+        <item quantity="one">Subscribed to %1$d podcast.</item>
+        <item quantity="other">Subscribed to %1$d podcasts.</item>
+    </plurals>
+    <plurals name="opml_finished_already">
+        <item quantity="one">%1$d podcast was already subscribed.</item>
+        <item quantity="other">%1$d podcasts were already subscribed.</item>
+    </plurals>
+    <plurals name="opml_finished_failed">
+        <item quantity="one">Couldn\'t load %1$d podcast:</item>
+        <item quantity="other">Couldn\'t load %1$d podcasts:</item>
+    </plurals>
 </resources>

@@ -1,6 +1,8 @@
 package com.nbdtech.podcastthingy
 
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -13,10 +15,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
 import com.nbdtech.podcastthingy.ui.AppNavHost
 import com.nbdtech.podcastthingy.ui.theme.PodcastThingyTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val app: PodcastThingyApp
+        get() = application as PodcastThingyApp
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The app is always dark, so system bar icons must always be light.
@@ -28,11 +35,29 @@ class MainActivity : ComponentActivity() {
             PodcastThingyTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppNavHost(
-                        repository = (application as PodcastThingyApp).repository,
+                        repository = app.repository,
+                        opmlImporter = app.opmlImporter,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }
             }
         }
+        // A recreated activity has already handled its intent.
+        if (savedInstanceState == null) importOpmlFrom(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importOpmlFrom(intent)
+    }
+
+    // An OPML file opened or shared from another app.
+    private fun importOpmlFrom(intent: Intent) {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        app.opmlImporter.open(uri)
     }
 }
