@@ -35,6 +35,7 @@ class PlaybackConnection(
 ) {
     private companion object {
         const val POSITION_UPDATE_MILLIS = 500L
+        const val MILLIS_PER_SECOND = 1000L
         val NOTHING_LOADED = PlaybackState(episodeId = null, isPlaying = false, positionMs = 0, durationMs = 0)
     }
 
@@ -98,12 +99,14 @@ class PlaybackConnection(
         controller?.pause()
     }
 
-    fun seekBack(episodeId: Long) {
-        withLoaded(episodeId) { it.seekBack() }
+    /** Skips back by the Skip backward setting's [seconds]. */
+    fun seekBack(episodeId: Long, seconds: Int) {
+        withLoaded(episodeId) { it.seekTo((it.currentPosition - seconds * MILLIS_PER_SECOND).coerceAtLeast(0)) }
     }
 
-    fun seekForward(episodeId: Long) {
-        withLoaded(episodeId) { it.seekForward() }
+    /** Skips forward by the Skip forward setting's [seconds]; past the end, the episode ends. */
+    fun seekForward(episodeId: Long, seconds: Int) {
+        withLoaded(episodeId) { it.seekTo(it.currentPosition + seconds * MILLIS_PER_SECOND) }
     }
 
     fun seekTo(episodeId: Long, positionMs: Long) {

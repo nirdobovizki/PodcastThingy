@@ -10,6 +10,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.nbdtech.podcastthingy.PodcastThingyApp
 import com.nbdtech.podcastthingy.R
+import kotlinx.coroutines.flow.first
 
 // Runs one download pass: delete old played episodes, optionally refresh every subscribed feed, then download
 // requested episodes one at a time until none are left or free space runs low. Runs as a foreground service so it
@@ -35,7 +36,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         nightlyPrefs.setOutcome(null)
         if (nightly) {
             val onWifi = isOnWifi(applicationContext) && !DebugOverrides.noWifi
-            val skipped = NightlyOutcome.beforeRun(DownloadRules.NIGHTLY_WIFI_ONLY, onWifi)
+            val skipped = NightlyOutcome.beforeRun(app.settingsPrefs.settings.first().wifiOnly, onWifi)
             if (skipped != null) {
                 nightlyPrefs.setOutcome(skipped)
                 return Result.success()

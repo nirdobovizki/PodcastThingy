@@ -9,6 +9,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
 import androidx.work.workDataOf
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalTime
 import java.time.ZonedDateTime
 
 /** Starts the download run for episodes marked as requested. */
@@ -24,7 +26,11 @@ fun interface DownloadStarter {
 }
 
 // All downloading goes through one unique WorkManager job, queued by the rules in DownloadRules.queueRequest.
-class DownloadScheduler(context: Context, private val scope: CoroutineScope) : DownloadStarter {
+class DownloadScheduler(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val settingsPrefs: SettingsPrefs,
+) : DownloadStarter {
 
     private companion object {
         const val WORK_NAME = "downloads"
@@ -71,11 +77,13 @@ class DownloadScheduler(context: Context, private val scope: CoroutineScope) : D
     }
 
     /**
-     * Schedules the next nightly download at [DownloadRules.NIGHTLY_TIME]. [replace] moves an already scheduled one;
-     * without it (at app start) an already scheduled one stays.
+     * Schedules the next nightly download at the Nightly download time setting. [replace] moves an already scheduled
+     * one (after a run, or when the time changes); without it (at app start) an already scheduled one stays.
      */
-    fun scheduleNightly(replace: Boolean) {
-        val delay = DownloadRules.delayUntil(DownloadRules.NIGHTLY_TIME, ZonedDateTime.now())
+    suspend fun scheduleNightly(replace: Boolean) {
+        val settings = settingsPrefs.settings.first()
+        val time = LocalTime.of(settings.nightlyHour, settings.nightlyMinute)
+        val delay = DownloadRules.delayUntil(time, ZonedDateTime.now())
         val request = OneTimeWorkRequestBuilder<NightlyWorker>().setInitialDelay(delay).build()
         val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         workManager.enqueueUniqueWork(NIGHTLY_WORK_NAME, policy, request)

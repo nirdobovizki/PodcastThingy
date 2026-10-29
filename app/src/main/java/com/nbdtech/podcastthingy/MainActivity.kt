@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
                         playback = app.playback,
                         playbackPrefs = app.playbackPrefs,
                         nightlyPrefs = app.nightlyPrefs,
+                        settingsPrefs = app.settingsPrefs,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }

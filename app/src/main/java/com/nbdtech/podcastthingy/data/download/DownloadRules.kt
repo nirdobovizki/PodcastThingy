@@ -9,12 +9,6 @@ import java.util.Locale
 
 object DownloadRules {
 
-    // Defaults until the Settings screen (step 12) makes them configurable.
-    const val PLAYED_EPISODES_KEPT = 10
-    const val MIN_FREE_GIGABYTES = 5
-    const val NIGHTLY_WIFI_ONLY = true
-    val NIGHTLY_TIME: LocalTime = LocalTime.of(2, 0)
-
     private const val DEFAULT_EXTENSION = ".mp3"
     private const val MAX_EXTENSION_LENGTH = 4
     private const val FULL_PERCENT = 100

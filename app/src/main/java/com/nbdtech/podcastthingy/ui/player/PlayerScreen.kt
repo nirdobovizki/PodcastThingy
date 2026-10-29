@@ -54,8 +54,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.nbdtech.podcastthingy.ui.icons.QueueCountIcon
 
-private const val SKIP_BACK_SECONDS = 10
-private const val SKIP_FORWARD_SECONDS = 30
 private const val MILLIS_PER_SECOND = 1000L
 private const val MISSING_FILE_COVER_ALPHA = 0.5f
 
@@ -73,6 +71,8 @@ fun PlayerScreen(
     episode: QueueEpisode?,
     playback: PlaybackState,
     speed: Float,
+    skipBackSeconds: Int,
+    skipForwardSeconds: Int,
     downloadBanner: @Composable (Modifier) -> Unit,
     onOpenPodcasts: () -> Unit,
     onDownloadNow: () -> Unit,
@@ -143,6 +143,8 @@ fun PlayerScreen(
                 episode,
                 playback,
                 speed,
+                skipBackSeconds,
+                skipForwardSeconds,
                 onPlayPause,
                 onSeekBack,
                 onSeekForward,
@@ -162,6 +164,8 @@ private fun PlayerControls(
     item: QueueEpisode,
     playback: PlaybackState,
     speed: Float,
+    skipBackSeconds: Int,
+    skipForwardSeconds: Int,
     onPlayPause: (episodeId: Long) -> Unit,
     onSeekBack: (episodeId: Long) -> Unit,
     onSeekForward: (episodeId: Long) -> Unit,
@@ -206,7 +210,7 @@ private fun PlayerControls(
             IconButton(onClick = { onPrevious(episode.id) }) {
                 Icon(AppIcons.PreviousEpisode, stringResource(R.string.previous_episode), Modifier.size(26.dp))
             }
-            SkipButton(AppIcons.SkipBack, SKIP_BACK_SECONDS, stringResource(R.string.skip_back, SKIP_BACK_SECONDS)) {
+            SkipButton(AppIcons.SkipBack, skipBackSeconds, stringResource(R.string.skip_back, skipBackSeconds)) {
                 onSeekBack(episode.id)
             }
             IconButton(
@@ -224,8 +228,8 @@ private fun PlayerControls(
             }
             SkipButton(
                 AppIcons.SkipForward,
-                SKIP_FORWARD_SECONDS,
-                stringResource(R.string.skip_forward, SKIP_FORWARD_SECONDS),
+                skipForwardSeconds,
+                stringResource(R.string.skip_forward, skipForwardSeconds),
             ) {
                 onSeekForward(episode.id)
             }

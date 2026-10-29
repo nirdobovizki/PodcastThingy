@@ -37,6 +37,8 @@ import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.download.NightlyPrefs
 import com.nbdtech.podcastthingy.data.download.isOnWifi
+import com.nbdtech.podcastthingy.data.settings.AppSettings
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
@@ -55,7 +57,7 @@ import com.nbdtech.podcastthingy.ui.queue.QueueScreen
 import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
-import com.nbdtech.podcastthingy.ui.settings.SettingsPlaceholderScreen
+import com.nbdtech.podcastthingy.ui.settings.SettingsScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -92,8 +94,10 @@ fun AppNavHost(
     playback: PlaybackConnection,
     playbackPrefs: PlaybackPrefs,
     nightlyPrefs: NightlyPrefs,
+    settingsPrefs: SettingsPrefs,
     modifier: Modifier = Modifier,
 ) {
+    val settings by settingsPrefs.settings.collectAsState(initial = AppSettings())
     val playerEpisode by repository.playerEpisode.collectAsState(initial = null)
     val playbackState by playback.state.collectAsState()
     val speed by playbackPrefs.speed.collectAsState(initial = PlaybackRules.NORMAL_SPEED)
@@ -134,7 +138,12 @@ fun AppNavHost(
         if (downloadProgress != null || downloadResult != null) {
             downloadBanner(bannerModifier)
         } else if (outcome != null) {
-            NightlyErrorBanner(outcome, onDismiss = { scope.launch { nightlyPrefs.setOutcome(null) } }, bannerModifier)
+            NightlyErrorBanner(
+                outcome,
+                settings.minFreeGigabytes,
+                onDismiss = { scope.launch { nightlyPrefs.setOutcome(null) } },
+                bannerModifier,
+            )
         }
     }
     // Download now warns first when it would use mobile data.
@@ -186,14 +195,16 @@ fun AppNavHost(
                     episode = playerEpisode,
                     playback = playbackState,
                     speed = speed,
+                    skipBackSeconds = settings.skipBackSeconds,
+                    skipForwardSeconds = settings.skipForwardSeconds,
                     downloadBanner = playerBanner,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
                     onDownloadNow = downloadNow,
                     onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
                     onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
                     onPlayPause = playback::playPause,
-                    onSeekBack = playback::seekBack,
-                    onSeekForward = playback::seekForward,
+                    onSeekBack = { episodeId -> playback.seekBack(episodeId, settings.skipBackSeconds) },
+                    onSeekForward = { episodeId -> playback.seekForward(episodeId, settings.skipForwardSeconds) },
                     onSeekTo = playback::seekTo,
                     onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
                     onPrevious = playback::previous,
@@ -253,8 +264,16 @@ fun AppNavHost(
                 )
             }
             composable(Routes.SETTINGS) {
-                SettingsPlaceholderScreen(
+                SettingsScreen(
+                    settings = settings,
                     onBack = goBack,
+                    onUpdate = { change -> scope.launch { settingsPrefs.update(change) } },
+                    onNightlyTimeChange = { hour, minute ->
+                        scope.launch {
+                            settingsPrefs.update { it.copy(nightlyHour = hour, nightlyMinute = minute) }
+                            downloadScheduler.scheduleNightly(replace = true)
+                        }
+                    },
                     onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
                     onExportOpml = { exportingOpml = true },
                     onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,

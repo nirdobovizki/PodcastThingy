@@ -53,6 +53,12 @@ object AppIcons {
 
     val Close: ImageVector = strokeIcon("Close", 2f, "M6,6L18,18M18,6L6,18")
 
+    /** An arrow down onto a line: bringing something into the app. */
+    val Import: ImageVector = strokeIcon("Import", 1.8f, "M12,15V4M12,15L7.5,10.5M12,15L16.5,10.5M5,19.5h14")
+
+    /** An arrow up from a line: sending something out of the app. */
+    val Export: ImageVector = strokeIcon("Export", 1.8f, "M12,4v11M12,4L7.5,8.5M12,4L16.5,8.5M5,19.5h14")
+
     val Warning: ImageVector = strokeIcon(
         "Warning",
         1.6f,

@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.download.DownloadProgress
 import com.nbdtech.podcastthingy.data.download.DownloadResult
-import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.NightlyOutcome
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.BannerBackground
@@ -69,10 +68,15 @@ fun DownloadResultBanner(result: DownloadResult, onClose: () -> Unit, modifier: 
 
 /** Why last night's download needs attention; on the Player only. X dismisses it. */
 @Composable
-fun NightlyErrorBanner(outcome: NightlyOutcome, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun NightlyErrorBanner(
+    outcome: NightlyOutcome,
+    minFreeGigabytes: Int,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val text = when (outcome) {
         NightlyOutcome.SKIPPED -> stringResource(R.string.nightly_skipped)
-        NightlyOutcome.STOPPED -> stringResource(R.string.nightly_stopped, DownloadRules.MIN_FREE_GIGABYTES)
+        NightlyOutcome.STOPPED -> stringResource(R.string.nightly_stopped, minFreeGigabytes)
         NightlyOutcome.HAD_ERRORS -> stringResource(R.string.nightly_had_errors)
     }
     Row(

@@ -11,6 +11,7 @@ import com.nbdtech.podcastthingy.data.download.DebugOverrides
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.DownloadStarter
 import com.nbdtech.podcastthingy.data.download.PlayedEpisode
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
@@ -45,13 +46,10 @@ class PodcastRepository(
     private val covers: CoverStore,
     private val downloads: DownloadStarter,
     private val playbackPrefs: PlaybackPrefs,
+    private val settingsPrefs: SettingsPrefs,
 ) {
 
     private companion object {
-        // These three become settings in step 12.
-        const val NEW_SUBSCRIPTION_DOWNLOADS = 5
-        const val QUEUE_SPACING = 3
-        const val SKIP_PUSH_DOWN = 3
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
         const val PARTIAL_FILE_EXTENSION = ".part"
         const val BYTES_PER_GIGABYTE = 1024L * 1024 * 1024
@@ -75,14 +73,15 @@ class PodcastRepository(
         dao.observeQueueEpisodes(),
         playbackPrefs.currentEpisodeId,
         playbackPrefs.skippedEpisodeIds,
-    ) { episodes, currentEpisodeId, skippedEpisodeIds ->
+        settingsPrefs.settings,
+    ) { episodes, currentEpisodeId, skippedEpisodeIds, settings ->
         val byId = episodes.associateBy { it.episode.id }
         val order = QueueOrder.order(
             queueItems(episodes),
-            QUEUE_SPACING,
+            settings.queueSpacing,
             currentEpisodeId,
             skippedEpisodeIds,
-            SKIP_PUSH_DOWN,
+            settings.skipPushDown,
         )
         val ordered = order.map { id -> byId.getValue(id) }
         removeMissingFiles(ordered.drop(1))
@@ -102,12 +101,13 @@ class PodcastRepository(
 
     /** Next: [currentEpisodeId] stays queued but is pushed down. Returns the episode to play, or null for none. */
     suspend fun skipToNext(currentEpisodeId: Long): Long? {
+        val settings = settingsPrefs.settings.first()
         val result = QueueNavigation.next(
             queueItems(dao.observeQueueEpisodes().first()),
             currentEpisodeId,
             playbackPrefs.skippedEpisodeIds.first(),
-            QUEUE_SPACING,
-            SKIP_PUSH_DOWN,
+            settings.queueSpacing,
+            settings.skipPushDown,
         )
         playbackPrefs.setSkippedEpisodeIds(result.skipped)
         return result.nextEpisodeId
@@ -121,7 +121,9 @@ class PodcastRepository(
         // The next episode is chosen while the finished one is still queued, so spacing counts it.
         val items = queueItems(dao.observeQueueEpisodes().first())
         val skipped = playbackPrefs.skippedEpisodeIds.first()
-        val nextEpisodeId = QueueNavigation.afterFinishing(items, episodeId, skipped, QUEUE_SPACING, SKIP_PUSH_DOWN)
+        val settings = settingsPrefs.settings.first()
+        val nextEpisodeId =
+            QueueNavigation.afterFinishing(items, episodeId, skipped, settings.queueSpacing, settings.skipPushDown)
         dao.setPlayed(episodeId, true, System.currentTimeMillis())
         // Previous starts it again from the beginning.
         dao.savePosition(episodeId, 0)
@@ -320,7 +322,7 @@ class PodcastRepository(
         val subscribed = dao.subscribe(
             podcastEntity(feedUrl, feed, fallbackArtworkUrl),
             feed.episodes.map { episodeEntity(it) },
-            NEW_SUBSCRIPTION_DOWNLOADS,
+            settingsPrefs.settings.first().episodesOnSubscribe,
         )
         if (!subscribed) return false
         downloads.startDownloads()
@@ -416,12 +418,12 @@ class PodcastRepository(
         return succeeded
     }
 
-    /** Deletes played episodes from the device, all but the [DownloadRules.PLAYED_EPISODES_KEPT] played last. */
+    /** Deletes played episodes from the device, all but the ones played last (Keep played episodes setting). */
     suspend fun deleteOldPlayedEpisodes() {
         val played = dao.playedOnDevice()
         val toDelete = DownloadRules.playedToDelete(
             played.map { PlayedEpisode(it.id, it.playedAt) },
-            DownloadRules.PLAYED_EPISODES_KEPT,
+            settingsPrefs.settings.first().playedEpisodesKept,
         ).toSet()
         for (episode in played.filter { it.id in toDelete }) {
             withContext(Dispatchers.IO) {
@@ -433,9 +435,12 @@ class PodcastRepository(
     }
 
     /** Below the minimum free space, new episodes aren't downloaded. */
-    suspend fun isLowOnSpace(): Boolean = withContext(Dispatchers.IO) {
-        episodesDirectory.mkdirs()
-        DebugOverrides.lowSpace || episodesDirectory.usableSpace < DownloadRules.MIN_FREE_GIGABYTES * BYTES_PER_GIGABYTE
+    suspend fun isLowOnSpace(): Boolean {
+        val minFreeBytes = settingsPrefs.settings.first().minFreeGigabytes * BYTES_PER_GIGABYTE
+        return withContext(Dispatchers.IO) {
+            episodesDirectory.mkdirs()
+            DebugOverrides.lowSpace || episodesDirectory.usableSpace < minFreeBytes
+        }
     }
 
     // Writes to a partial file first so an interrupted download never looks complete.

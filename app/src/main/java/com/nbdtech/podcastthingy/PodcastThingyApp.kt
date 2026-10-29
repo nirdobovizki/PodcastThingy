@@ -6,6 +6,7 @@ import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.download.NightlyPrefs
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.net.HttpsFirstInterceptor
 import com.nbdtech.podcastthingy.data.net.UserAgentInterceptor
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
@@ -15,6 +16,7 @@ import com.nbdtech.podcastthingy.playback.QueuePlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -32,7 +34,9 @@ class PodcastThingyApp : Application() {
     /** Work that should outlive any one screen or service. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this, appScope) }
+    val settingsPrefs: SettingsPrefs by lazy { SettingsPrefs(this) }
+
+    val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this, appScope, settingsPrefs) }
 
     val nightlyPrefs: NightlyPrefs by lazy { NightlyPrefs(this) }
 
@@ -54,6 +58,7 @@ class PodcastThingyApp : Application() {
             CoverStore(File(filesDir, COVERS_DIRECTORY), coverHttp),
             downloadScheduler,
             playbackPrefs,
+            settingsPrefs,
         )
     }
 
@@ -67,6 +72,6 @@ class PodcastThingyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Keeps the nightly download scheduled; after the first night it reschedules itself.
-        downloadScheduler.scheduleNightly(replace = false)
+        appScope.launch { downloadScheduler.scheduleNightly(replace = false) }
     }
 }
