@@ -82,6 +82,18 @@ class RssParserTest {
     }
 
     @Test
+    fun parsesEpisodeArtwork() {
+        val episodes = parse(sampleFeed).episodes
+        assertEquals("https://example.com/141.jpg", episodes[0].artworkUrl)
+        assertNull(episodes[1].artworkUrl)
+    }
+
+    @Test
+    fun episodeArtworkDoesNotChangeTheFeedArtwork() {
+        assertEquals("https://example.com/cover.jpg", parse(sampleFeed).artworkUrl)
+    }
+
+    @Test
     fun itemWithoutGuidUsesEnclosureUrl() {
         assertEquals("https://example.com/140.mp3", parse(sampleFeed).episodes[1].guid)
     }

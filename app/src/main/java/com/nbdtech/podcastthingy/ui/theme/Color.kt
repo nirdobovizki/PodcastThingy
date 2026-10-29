@@ -26,6 +26,10 @@ val SnackbarAction = Color(0xFFB8461D)
 // Placeholder icons on dark surfaces.
 val PlaceholderIcon = Color(0xFF54545E)
 
+// The generic cover's gradient.
+val CoverPlaceholderLight = Color(0xFF2A2A33)
+val CoverPlaceholderDark = Color(0xFF1C1C22)
+
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)

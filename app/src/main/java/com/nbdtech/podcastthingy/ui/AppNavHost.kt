@@ -193,6 +193,8 @@ fun AppNavHost(
                 val podcast by remember(podcastId) { repository.podcast(podcastId) }.collectAsState(initial = null)
                 val episodes by remember(podcastId) { repository.episodes(podcastId) }
                     .collectAsState(initial = emptyList())
+                // Refresh the cover in the background; the screen shows the saved one until the new one is in.
+                LaunchedEffect(podcastId) { repository.refreshPodcastCover(podcastId) }
                 EpisodeListScreen(
                     podcast = podcast,
                     episodes = episodes,

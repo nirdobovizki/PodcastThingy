@@ -1,6 +1,7 @@
 package com.nbdtech.podcastthingy.data
 
 import android.util.Xml
+import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastDao
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
@@ -34,6 +35,7 @@ class PodcastRepository(
     private val dao: PodcastDao,
     private val http: OkHttpClient,
     private val episodesDirectory: File,
+    private val covers: CoverStore,
     private val downloads: DownloadStarter,
 ) {
 
@@ -44,6 +46,8 @@ class PodcastRepository(
         const val SKIP_PUSH_DOWN = 3
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
         const val PARTIAL_FILE_EXTENSION = ".part"
+        const val PODCAST_COVER_PREFIX = "podcast-"
+        const val EPISODE_COVER_PREFIX = "episode-"
     }
 
     /** Subscribed podcasts only. */
@@ -110,7 +114,29 @@ class PodcastRepository(
             feed.episodes.map { episodeEntity(it) },
             guid,
         )
-        if (requested) downloads.startDownloads()
+        if (!requested) return
+        downloads.startDownloads()
+        // The episode joins the queue, so its podcast's cover is needed too.
+        val podcast = dao.podcastByFeedUrl(feedUrl)
+        if (podcast != null && podcast.coverPath == null) refreshPodcastCover(podcast.id)
+    }
+
+    /**
+     * Saves the podcast's cover on the device, or replaces the saved one if it changed. The previous cover stays
+     * until the new one is saved; failures keep it.
+     */
+    suspend fun refreshPodcastCover(podcastId: Long) {
+        val podcast = dao.podcastById(podcastId) ?: return
+        val artworkUrl = podcast.artworkUrl ?: return
+        val current = podcast.coverPath?.let { File(it) }
+        val saved = covers.save(artworkUrl, PODCAST_COVER_PREFIX + podcastId, current) ?: return
+        if (dao.podcastById(podcastId) == null) {
+            // Unsubscribed while the cover downloaded.
+            covers.delete(listOf(saved.path))
+            return
+        }
+        dao.setPodcastCoverPath(podcastId, saved.path)
+        if (current != null) covers.delete(listOf(current.path))
     }
 
     /** Cancel all downloads: clears every waiting download. The caller stops the running download. */
@@ -123,11 +149,13 @@ class PodcastRepository(
         dao.setFilePath(episodeId, if (downloaded) "debug-fake-download" else null)
     }
 
-    /** Removes the podcast, its episodes and their downloaded files. */
+    /** Removes the podcast, its episodes, their downloaded files and the saved covers. */
     suspend fun unsubscribe(podcastId: Long) {
         val files = dao.filePathsOf(podcastId)
+        val coverFiles = dao.episodeCoverPathsOf(podcastId) + listOfNotNull(dao.podcastById(podcastId)?.coverPath)
         dao.deletePodcast(podcastId)
         withContext(Dispatchers.IO) { files.forEach { File(it).delete() } }
+        covers.delete(coverFiles)
     }
 
     /** Debug menu only: adds a podcast whose feed update failed, as if its feed URL stopped working. */
@@ -178,7 +206,9 @@ class PodcastRepository(
             feed.episodes.map { episodeEntity(it) },
             NEW_SUBSCRIPTION_DOWNLOADS,
         )
-        if (subscribed) downloads.startDownloads()
+        if (!subscribed) return
+        downloads.startDownloads()
+        dao.podcastByFeedUrl(feedUrl)?.let { refreshPodcastCover(it.id) }
     }
 
     // Used by the download worker.
@@ -196,8 +226,8 @@ class PodcastRepository(
     suspend fun podcastTitle(podcastId: Long): String = dao.podcastById(podcastId)?.title ?: ""
 
     /**
-     * Stores new episodes from the podcast's feed and marks them for download; records whether the update failed.
-     * Returns false when it failed.
+     * Stores new episodes from the podcast's feed and marks them for download, and refreshes the podcast's cover;
+     * records whether the update failed. Returns false when it failed.
      */
     suspend fun refreshFeed(podcast: PodcastEntity): Boolean {
         val feed = try {
@@ -216,6 +246,9 @@ class PodcastRepository(
         }
         dao.addRefreshedEpisodes(podcast.id, feed.episodes.map { episodeEntity(it) })
         dao.setFeedUpdateFailed(podcast.id, false)
+        val artworkUrl = feed.artworkUrl
+        if (artworkUrl != null && artworkUrl != podcast.artworkUrl) dao.setPodcastArtworkUrl(podcast.id, artworkUrl)
+        refreshPodcastCover(podcast.id)
         return true
     }
 
@@ -242,6 +275,12 @@ class PodcastRepository(
         if (succeeded) {
             dao.setDownloaded(episode.id, file.absolutePath)
             dao.setPodcastDownloadFailed(episode.podcastId, false)
+            // The episode's own cover is saved with it; without one it shows the podcast's.
+            val artworkUrl = episode.artworkUrl
+            if (artworkUrl != null) {
+                covers.save(artworkUrl, EPISODE_COVER_PREFIX + episode.id, current = null)
+                    ?.let { dao.setEpisodeCoverPath(episode.id, it.path) }
+            }
         } else {
             withContext(Dispatchers.IO) { partialFile.delete() }
             dao.setEpisodeDownloadFailed(episode.id)
@@ -291,6 +330,7 @@ class PodcastRepository(
         publishedAt = episode.publishedAt,
         durationSeconds = episode.durationSeconds,
         audioUrl = episode.audioUrl,
+        artworkUrl = episode.artworkUrl,
     )
 
     private fun <T> get(url: String, read: (Response) -> T): T {

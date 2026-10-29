@@ -18,6 +18,8 @@ data class ParsedEpisode(
     val publishedAt: Long?,
     val durationSeconds: Long?,
     val audioUrl: String,
+    /** The episode's own cover, or null when it uses the podcast's. */
+    val artworkUrl: String?,
 )
 
 // Reads an RSS podcast feed. Items without an audio enclosure are skipped.
@@ -83,6 +85,7 @@ object RssParser {
         var publishedAt: Long? = null
         var durationSeconds: Long? = null
         var audioUrl: String? = null
+        var artworkUrl: String? = null
         forEachChild(parser) {
             when {
                 parser.isElement(NO_NAMESPACE, "title") -> title = readText(parser)
@@ -93,6 +96,10 @@ object RssParser {
                     readText(parser)
                 }
                 parser.isElement(ITUNES_NAMESPACE, "duration") -> durationSeconds = FeedValues.parseDuration(readText(parser))
+                parser.isElement(ITUNES_NAMESPACE, "image") -> {
+                    artworkUrl = parser.getAttributeValue(null, "href")
+                    readText(parser)
+                }
                 else -> readText(parser)
             }
         }
@@ -103,6 +110,7 @@ object RssParser {
             publishedAt = publishedAt,
             durationSeconds = durationSeconds,
             audioUrl = url,
+            artworkUrl = artworkUrl?.ifEmpty { null },
         )
     }
 

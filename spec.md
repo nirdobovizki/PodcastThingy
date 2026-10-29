@@ -178,6 +178,13 @@ Contains all configurable values plus OPML import/export.
 - Before downloading new episodes, if free storage is under 5GB (configurable), old played episodes are deleted to free space first.
 - If free storage is still under 5GB and there are no more played episodes eligible for deletion, new downloads are skipped until the user frees space manually.
 
+**Covers:**
+
+- An episode with its own cover in the feed shows that cover; others show their podcast's cover.
+- Covers are saved on the device: a podcast's when subscribing, an episode's when the episode downloads. An episode's saved cover is deleted with the episode.
+- A podcast's saved cover is refreshed when feeds are updated and, in the background, when its Episode List opens; the previous cover shows until the new one is saved, with no indication in the UI.
+- Where there is no cover (none set, not saved, or it can't be loaded), a generic cover shows: a microphone on a dark square.
+
 **Error handling:**
 
 - Download failures (RSS fetch or episode file) are retried the next day, not immediately.

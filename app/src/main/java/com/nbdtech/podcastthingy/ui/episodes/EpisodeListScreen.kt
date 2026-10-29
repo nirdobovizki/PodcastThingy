@@ -31,6 +31,7 @@ import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.ui.common.CoverArt
+import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.common.EpisodeDownloadButton
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.AccentTagBackground
@@ -85,7 +86,7 @@ private fun Header(podcast: PodcastEntity, episodes: List<EpisodeEntity>) {
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverArt(podcast.artworkUrl, size = 72.dp, cornerRadius = 14.dp)
+        CoverArt(coverModel(podcast.coverPath, podcast.artworkUrl), size = 72.dp, cornerRadius = 14.dp)
         Column(modifier = Modifier.padding(start = 16.dp)) {
             Text(podcast.title, color = colors.onBackground, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(

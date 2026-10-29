@@ -42,7 +42,8 @@ abstract class PodcastDao {
 
     /** The queue: every downloaded episode not played yet, in no particular order. */
     @Query(
-        """SELECT episodes.*, podcasts.title AS podcastTitle, podcasts.artworkUrl AS podcastArtworkUrl
+        """SELECT episodes.*, podcasts.title AS podcastTitle, podcasts.artworkUrl AS podcastArtworkUrl,
+                  podcasts.coverPath AS podcastCoverPath
            FROM episodes JOIN podcasts ON podcasts.id = episodes.podcastId
            WHERE episodes.filePath IS NOT NULL AND episodes.played = 0""",
     )
@@ -69,6 +70,21 @@ abstract class PodcastDao {
 
     @Query("SELECT filePath FROM episodes WHERE podcastId = :podcastId AND filePath IS NOT NULL")
     abstract suspend fun filePathsOf(podcastId: Long): List<String>
+
+    @Query("SELECT coverPath FROM episodes WHERE podcastId = :podcastId AND coverPath IS NOT NULL")
+    abstract suspend fun episodeCoverPathsOf(podcastId: Long): List<String>
+
+    @Query("UPDATE podcasts SET artworkUrl = :artworkUrl WHERE id = :podcastId")
+    abstract suspend fun setPodcastArtworkUrl(podcastId: Long, artworkUrl: String)
+
+    @Query("UPDATE podcasts SET coverPath = :coverPath WHERE id = :podcastId")
+    abstract suspend fun setPodcastCoverPath(podcastId: Long, coverPath: String)
+
+    @Query("UPDATE episodes SET coverPath = :coverPath WHERE id = :episodeId")
+    abstract suspend fun setEpisodeCoverPath(episodeId: Long, coverPath: String)
+
+    @Query("UPDATE episodes SET artworkUrl = :artworkUrl WHERE podcastId = :podcastId AND guid = :guid")
+    protected abstract suspend fun setEpisodeArtworkUrl(podcastId: Long, guid: String, artworkUrl: String)
 
     /** The next episode waiting to download, newest first; failed ones wait for the next full run. */
     @Query(
@@ -171,11 +187,18 @@ abstract class PodcastDao {
         return true
     }
 
-    /** Stores episodes found by a feed refresh and requests downloads of the ones that are new. */
+    /**
+     * Stores episodes found by a feed refresh and requests downloads of the ones that are new. Episodes already stored
+     * get the feed's current episode artwork.
+     */
     @Transaction
     open suspend fun addRefreshedEpisodes(podcastId: Long, episodes: List<EpisodeEntity>) {
         val withPodcast = episodes.map { it.copy(podcastId = podcastId) }
         val rowIds = insertEpisodes(withPodcast)
         requestDownloads(rowIds.filter { it != -1L })
+        for (episode in withPodcast) {
+            val artworkUrl = episode.artworkUrl ?: continue
+            setEpisodeArtworkUrl(podcastId, episode.guid, artworkUrl)
+        }
     }
 }

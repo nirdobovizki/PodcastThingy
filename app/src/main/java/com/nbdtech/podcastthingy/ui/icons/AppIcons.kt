@@ -60,6 +60,14 @@ object AppIcons {
         "M4,4v4.5h4.5",
     )
 
+    /** The generic cover for podcasts and episodes without one. */
+    val Microphone: ImageVector = strokeIcon(
+        "Microphone",
+        1.5f,
+        "M12,15a3.5,3.5 0 0 0 3.5,-3.5V6a3.5,3.5 0 0 0 -7,0v5.5A3.5,3.5 0 0 0 12,15z",
+        "M6.5,11a5.5,5.5 0 0 0 11,0M12,18.5V21",
+    )
+
     val EmptyQueue: ImageVector = strokeIcon("EmptyQueue", 1.8f, "M4,7h16M4,12h16M4,17h9")
 
     val MoreOptions: ImageVector = fillIcon(

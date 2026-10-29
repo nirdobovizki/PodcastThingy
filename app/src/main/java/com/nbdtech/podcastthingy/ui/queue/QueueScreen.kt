@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.ui.common.CoverArt
+import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.PlaceholderIcon
@@ -129,7 +130,10 @@ private fun QueueRow(item: QueueEpisode, nowPlaying: Boolean, onRemove: () -> Un
                 .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CoverArt(item.podcastArtworkUrl, size = 56.dp, cornerRadius = 10.dp)
+            // The episode's own cover when it has one, else the podcast's.
+            val cover = coverModel(episode.coverPath, artworkUrl = null)
+                ?: coverModel(item.podcastCoverPath, item.podcastArtworkUrl)
+            CoverArt(cover, size = 56.dp, cornerRadius = 10.dp)
             Column(
                 modifier = Modifier
                     .weight(1f)

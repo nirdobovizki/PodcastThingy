@@ -38,6 +38,7 @@ import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.data.db.PodcastListItem
 import com.nbdtech.podcastthingy.ui.common.CoverArt
+import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.common.PlaceholderMessage
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
@@ -167,7 +168,7 @@ private fun PodcastRow(
                     .padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CoverArt(podcast.artworkUrl, size = 56.dp, cornerRadius = 12.dp)
+                CoverArt(coverModel(podcast.coverPath, podcast.artworkUrl), size = 56.dp, cornerRadius = 12.dp)
                 Column(modifier = Modifier.padding(start = 14.dp)) {
                     Text(
                         text = podcast.title,

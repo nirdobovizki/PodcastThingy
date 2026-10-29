@@ -16,6 +16,8 @@ data class PodcastEntity(
     val author: String,
     val description: String,
     val artworkUrl: String?,
+    /** The cover saved on the device, or null when it isn't saved (yet). */
+    val coverPath: String? = null,
     /**
      * False for a podcast kept only because episodes were downloaded from Search without subscribing. Such podcasts
      * aren't listed, refreshed or exported.
@@ -32,6 +34,7 @@ data class QueueEpisode(
     @Embedded val episode: EpisodeEntity,
     val podcastTitle: String,
     val podcastArtworkUrl: String?,
+    val podcastCoverPath: String?,
 )
 
 /** A podcast with the publish date of its newest episode, or null when it has none. */
@@ -63,6 +66,10 @@ data class EpisodeEntity(
     val played: Boolean = false,
     /** The downloaded audio file, or null when the episode isn't on the device. */
     val filePath: String? = null,
+    /** The episode's own cover, or null when it uses the podcast's. */
+    val artworkUrl: String? = null,
+    /** The episode's own cover saved on the device; saved when the episode downloads. */
+    val coverPath: String? = null,
     /** Waiting to be downloaded (or downloading now). Cleared once the file is on the device. */
     @ColumnInfo(defaultValue = "0") val downloadRequested: Boolean = false,
     /** The last download attempt failed; it's retried by the next full download run, not immediately. */

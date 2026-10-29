@@ -2,12 +2,14 @@ package com.nbdtech.podcastthingy
 
 import android.app.Application
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -15,6 +17,9 @@ class PodcastThingyApp : Application() {
 
     private companion object {
         const val EPISODES_DIRECTORY = "episodes"
+        const val COVERS_DIRECTORY = "covers"
+        const val COVER_HTTP_CACHE_DIRECTORY = "cover-http"
+        const val COVER_HTTP_CACHE_BYTES = 20L * 1024 * 1024
     }
 
     // Work that should outlive any one screen.
@@ -23,10 +28,15 @@ class PodcastThingyApp : Application() {
     val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this) }
 
     val repository: PodcastRepository by lazy {
+        // Covers get their own client with an HTTP cache, so refreshing a cover only downloads it if it changed.
+        val coverHttp = OkHttpClient.Builder()
+            .cache(Cache(File(cacheDir, COVER_HTTP_CACHE_DIRECTORY), COVER_HTTP_CACHE_BYTES))
+            .build()
         PodcastRepository(
             AppDatabase.create(this).podcastDao(),
             OkHttpClient(),
             File(filesDir, EPISODES_DIRECTORY),
+            CoverStore(File(filesDir, COVERS_DIRECTORY), coverHttp),
             downloadScheduler,
         )
     }
