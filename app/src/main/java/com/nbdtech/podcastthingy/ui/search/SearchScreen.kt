@@ -82,7 +82,7 @@ private fun ResultsView(viewModel: SearchViewModel, subscribedFeedUrls: Set<Stri
         ScreenHeader(title = stringResource(R.string.search), onBack = onBack)
         SearchField(
             query = viewModel.query,
-            onQueryChange = { viewModel.query = it },
+            onQueryChange = viewModel::updateQuery,
             onSearch = viewModel::search,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         )
@@ -110,20 +110,19 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val label = stringResource(R.string.search_podcasts)
+    val runSearch = {
+        focusManager.clearFocus()
+        onSearch()
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .background(colors.surfaceVariant, RoundedCornerShape(24.dp))
-            .padding(horizontal = 16.dp),
+            .padding(start = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.Search, contentDescription = null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp),
-        ) {
+        Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(label, color = colors.onSurfaceVariant, fontSize = 15.sp)
             }
@@ -134,14 +133,14 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
                 textStyle = TextStyle(color = colors.onBackground, fontSize = 15.sp),
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focusManager.clearFocus()
-                    onSearch()
-                }),
+                keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = label },
             )
+        }
+        IconButton(onClick = runSearch) {
+            Icon(AppIcons.Search, stringResource(R.string.search_button), Modifier.size(20.dp), tint = colors.onBackground)
         }
     }
 }

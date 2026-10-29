@@ -9,6 +9,7 @@ import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -36,9 +37,11 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
 
     private companion object {
         const val STOP_SHARING_DELAY_MS = 5_000L
+        const val INCREMENTAL_SEARCH_DELAY_MS = 250L
     }
 
     var query by mutableStateOf("")
+        private set
     var results: ResultsState by mutableStateOf(ResultsState.Idle)
         private set
 
@@ -52,19 +55,35 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
     private var searchJob: Job? = null
     private var feedJob: Job? = null
 
-    fun search() {
-        val term = query.trim()
-        if (term.isEmpty()) return
+    /** Searches once the user pauses typing. */
+    fun updateQuery(text: String) {
+        query = text
         searchJob?.cancel()
-        results = ResultsState.Loading
         searchJob = viewModelScope.launch {
-            results = try {
-                ResultsState.Loaded(repository.search(term))
-            } catch (e: IOException) {
-                ResultsState.Error
-            } catch (e: JSONException) {
-                ResultsState.Error
-            }
+            delay(INCREMENTAL_SEARCH_DELAY_MS)
+            runSearch(text.trim())
+        }
+    }
+
+    /** Searches immediately. An empty query clears the results. */
+    fun search() {
+        searchJob?.cancel()
+        val term = query.trim()
+        searchJob = viewModelScope.launch { runSearch(term) }
+    }
+
+    private suspend fun runSearch(term: String) {
+        if (term.isEmpty()) {
+            results = ResultsState.Idle
+            return
+        }
+        results = ResultsState.Loading
+        results = try {
+            ResultsState.Loaded(repository.search(term))
+        } catch (e: IOException) {
+            ResultsState.Error
+        } catch (e: JSONException) {
+            ResultsState.Error
         }
     }
 
