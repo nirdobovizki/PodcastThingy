@@ -13,7 +13,12 @@
     <string name="queue_with_count">Queue, %1$d episodes</string>
 
     <string name="placeholder_player">Nothing playing yet.\nThe player arrives in step 8.</string>
-    <string name="placeholder_queue">Placeholder. The Queue arrives in step 7.</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="not_interested_episode">Not interested: %1$s</string>
+    <string name="queue_removed">Removed “%1$s”</string>
+    <string name="undo">Undo</string>
+    <string name="queue_empty_title">No downloaded episodes</string>
+    <string name="queue_empty_message">New episodes download every night at 2:00 AM on Wi-Fi. You can also download them now.</string>
     <string name="placeholder_settings">Placeholder. Settings arrive in step 12.</string>
     <string name="no_subscriptions">No subscriptions yet. Tap + to find a podcast.</string>
     <string name="podcast_latest">Latest: %1$s</string>

@@ -73,9 +73,10 @@ Shows all downloaded episodes in playback order. Available on both phone and And
 **Ordering rules:**
 
 - Base order: oldest to newest.
-- Same-podcast spacing: if two episodes from the same podcast would appear within 3 (configurable) slots of each other, the older one is pushed down to create that spacing. With only 3 podcasts remaining, this naturally alternates 1-2-3-1-2-3; with 2, it alternates 1-2-1-2; with 1, episodes from it just sit together.
+- Same-podcast spacing: if two episodes from the same podcast would appear within 3 (configurable) slots of each other, the newer one is pushed down to create that spacing, so each podcast's episodes stay oldest first. With only 3 podcasts remaining, this naturally alternates 1-2-3-1-2-3; with 2, it alternates 1-2-1-2; with 1, episodes from it just sit together.
 - The currently playing episode is always pinned at the top of the list.
 - Skipped episodes (via "next" in the player) are pushed down 3 places, regardless of same-podcast spacing rules.
+- The order is recalculated from these rules whenever episodes are added to or removed from the queue; a skip lasts until the next recalculation.
 - Manually downloaded episodes (from the Episode List screen) are inserted using the same normal ordering rules as any other downloaded episode.
 - An episode that finishes playing normally is marked as played and removed from the queue — the same removal behavior as "not interested."
 

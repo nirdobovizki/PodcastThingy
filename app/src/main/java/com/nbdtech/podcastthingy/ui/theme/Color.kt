@@ -18,6 +18,14 @@ val AccentTagBackground = Color(0xFF2A1E18)
 val BannerBackground = Color(0xFF24242C)
 val BannerTrack = Color(0xFF3A3A44)
 
+// Undo snackbar: light on the dark screens.
+val SnackbarBackground = Color(0xFFF5F5F2)
+val SnackbarText = Color(0xFF121217)
+val SnackbarAction = Color(0xFFB8461D)
+
+// Placeholder icons on dark surfaces.
+val PlaceholderIcon = Color(0xFF54545E)
+
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)

@@ -27,6 +27,13 @@ data class PodcastEntity(
     @ColumnInfo(defaultValue = "0") val downloadFailed: Boolean = false,
 )
 
+/** A queued episode with what the Queue screen shows of its podcast. */
+data class QueueEpisode(
+    @Embedded val episode: EpisodeEntity,
+    val podcastTitle: String,
+    val podcastArtworkUrl: String?,
+)
+
 /** A podcast with the publish date of its newest episode, or null when it has none. */
 data class PodcastListItem(
     @Embedded val podcast: PodcastEntity,

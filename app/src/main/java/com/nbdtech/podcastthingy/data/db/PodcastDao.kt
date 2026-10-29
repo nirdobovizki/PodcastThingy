@@ -40,6 +40,18 @@ abstract class PodcastDao {
     )
     abstract fun observeEpisodesOfFeed(feedUrl: String): Flow<List<EpisodeEntity>>
 
+    /** The queue: every downloaded episode not played yet, in no particular order. */
+    @Query(
+        """SELECT episodes.*, podcasts.title AS podcastTitle, podcasts.artworkUrl AS podcastArtworkUrl
+           FROM episodes JOIN podcasts ON podcasts.id = episodes.podcastId
+           WHERE episodes.filePath IS NOT NULL AND episodes.played = 0""",
+    )
+    abstract fun observeQueueEpisodes(): Flow<List<QueueEpisode>>
+
+    /** Skip all queued episodes of a podcast: they leave the queue as played. */
+    @Query("UPDATE episodes SET played = 1 WHERE podcastId = :podcastId AND filePath IS NOT NULL AND played = 0")
+    abstract suspend fun markQueuedPlayed(podcastId: Long)
+
     @Query("SELECT * FROM podcasts WHERE subscribed = 1 ORDER BY title COLLATE NOCASE")
     abstract suspend fun subscribedPodcasts(): List<PodcastEntity>
 

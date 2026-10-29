@@ -35,13 +35,13 @@ import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.ui.common.DownloadBanner
-import com.nbdtech.podcastthingy.ui.common.PlaceholderScreen
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
 import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
 import com.nbdtech.podcastthingy.ui.opml.OpmlImportDialog
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
 import com.nbdtech.podcastthingy.ui.podcasts.PodcastsScreen
+import com.nbdtech.podcastthingy.ui.queue.QueueScreen
 import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
@@ -81,6 +81,7 @@ fun AppNavHost(
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
     val podcasts by repository.podcastList.collectAsState(initial = emptyList())
+    val queue by repository.queue.collectAsState(initial = emptyList())
     val downloadProgress by downloadScheduler.progress.collectAsState(initial = null)
     val currentEntry by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
@@ -133,7 +134,7 @@ fun AppNavHost(
         NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = Modifier.weight(1f)) {
             composable(Routes.PLAYER) {
                 PlayerScreen(
-                    queueCount = 0,
+                    queueCount = queue.size,
                     downloadProgress = downloadProgress,
                     onCancelDownloads = cancelDownloads,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
@@ -151,8 +152,7 @@ fun AppNavHost(
                     onOpenEpisodeList = { podcastId ->
                         navController.navigate(Routes.episodeList(podcastId)) { launchSingleTop = true }
                     },
-                    // The queue arrives in step 7.
-                    onSkipQueued = {},
+                    onSkipQueued = { podcastId -> scope.launch { repository.skipQueuedEpisodes(podcastId) } },
                     onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
                 )
             }
@@ -178,7 +178,13 @@ fun AppNavHost(
                 )
             }
             composable(Routes.QUEUE) {
-                PlaceholderScreen(stringResource(R.string.queue), stringResource(R.string.placeholder_queue), goBack)
+                QueueScreen(
+                    queue = queue,
+                    onBack = goBack,
+                    onDownloadNow = downloadNow,
+                    onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
+                    onUndoRemove = { episodeId -> scope.launch { repository.restoreToQueue(episodeId) } },
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsPlaceholderScreen(

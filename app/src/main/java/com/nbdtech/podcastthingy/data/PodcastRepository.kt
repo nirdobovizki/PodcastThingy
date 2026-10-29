@@ -5,11 +5,14 @@ import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastDao
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.data.db.PodcastListItem
+import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.DownloadStarter
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
+import com.nbdtech.podcastthingy.data.queue.QueueItem
+import com.nbdtech.podcastthingy.data.queue.QueueOrder
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.CancellationException
@@ -35,8 +38,10 @@ class PodcastRepository(
 ) {
 
     private companion object {
-        // Becomes a setting in step 12.
+        // These three become settings in step 12.
         const val NEW_SUBSCRIPTION_DOWNLOADS = 5
+        const val QUEUE_SPACING = 3
+        const val SKIP_PUSH_DOWN = 3
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
         const val PARTIAL_FILE_EXTENSION = ".part"
     }
@@ -47,6 +52,32 @@ class PodcastRepository(
     val podcastList: Flow<List<PodcastListItem>> = dao.observePodcastList()
 
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
+
+    /**
+     * The queue in playback order, recalculated whenever it changes. The current episode arrives with the player in
+     * step 8 and skipped episodes with Next in step 9.
+     */
+    val queue: Flow<List<QueueEpisode>> = dao.observeQueueEpisodes().map { episodes ->
+        val byId = episodes.associateBy { it.episode.id }
+        val items = episodes.map { QueueItem(it.episode.id, it.episode.podcastId, it.episode.publishedAt) }
+        QueueOrder.order(items, QUEUE_SPACING, currentEpisodeId = null, skippedEpisodeIds = emptyList(), SKIP_PUSH_DOWN)
+            .map { id -> byId.getValue(id) }
+    }
+
+    /** Delete from the queue (same as "not interested"): marks the episode as played. */
+    suspend fun removeFromQueue(episodeId: Long) {
+        dao.setPlayed(episodeId, true)
+    }
+
+    /** Undo of [removeFromQueue]: the recalculated order puts the episode back where it was. */
+    suspend fun restoreToQueue(episodeId: Long) {
+        dao.setPlayed(episodeId, false)
+    }
+
+    /** "Skip all queued episodes" on the Podcasts screen. */
+    suspend fun skipQueuedEpisodes(podcastId: Long) {
+        dao.markQueuedPlayed(podcastId)
+    }
 
     /** Emits null when the podcast doesn't exist, for example after unsubscribing. */
     fun podcast(podcastId: Long): Flow<PodcastEntity?> = dao.observePodcast(podcastId)

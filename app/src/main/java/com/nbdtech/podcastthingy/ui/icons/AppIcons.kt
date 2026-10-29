@@ -60,6 +60,8 @@ object AppIcons {
         "M4,4v4.5h4.5",
     )
 
+    val EmptyQueue: ImageVector = strokeIcon("EmptyQueue", 1.8f, "M4,7h16M4,12h16M4,17h9")
+
     val MoreOptions: ImageVector = fillIcon(
         "MoreOptions",
         "M12,3.2a1.8,1.8 0 1 0 0,3.6a1.8,1.8 0 1 0 0,-3.6z",
