@@ -4,11 +4,8 @@ import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Xml
-import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import com.nbdtech.podcastthingy.MainActivity
 import com.nbdtech.podcastthingy.R
@@ -23,9 +20,7 @@ import java.io.IOException
 import java.io.OutputStream
 
 private const val EXPORT_DIRECTORY = "exports"
-private const val EXPORT_FILE_BASE_NAME = "podcast-thingy-subscriptions"
-private const val EXPORT_FILE_EXTENSION = ".opml"
-private const val EXPORT_FILE_NAME = EXPORT_FILE_BASE_NAME + EXPORT_FILE_EXTENSION
+private const val EXPORT_FILE_NAME = "podcast-thingy-subscriptions.opml"
 private const val OPML_MIME_TYPE = "text/x-opml"
 private const val GENERIC_FILE_MIME_TYPE = "application/octet-stream"
 private const val FILE_PROVIDER_SUFFIX = ".files"
@@ -52,19 +47,13 @@ suspend fun shareOpml(context: Context, repository: PodcastRepository) {
     context.startActivity(chooser)
 }
 
-/** True when saving to Downloads needs the storage permission (Android 9 and older). */
-val saveOpmlNeedsStoragePermission: Boolean
-    get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-
 /**
  * Writes the subscriptions as OPML to the Downloads folder and returns the saved file's path. If a file with the
  * same name exists, a number is added to the name. Throws IOException when the file can't be written.
  */
 suspend fun saveOpmlToDownloads(context: Context, repository: PodcastRepository): String {
     val feeds = subscriptionFeeds(repository)
-    return withContext(Dispatchers.IO) {
-        if (saveOpmlNeedsStoragePermission) saveToLegacyDownloads(feeds) else saveToMediaStoreDownloads(context, feeds)
-    }
+    return withContext(Dispatchers.IO) { saveToMediaStoreDownloads(context, feeds) }
 }
 
 private suspend fun subscriptionFeeds(repository: PodcastRepository): List<OpmlFeed> =
@@ -74,7 +63,6 @@ private fun writeOpml(output: OutputStream, feeds: List<OpmlFeed>) {
     OpmlWriter.write(Xml.newSerializer(), output, feeds)
 }
 
-@RequiresApi(Build.VERSION_CODES.Q)
 private fun saveToMediaStoreDownloads(context: Context, feeds: List<OpmlFeed>): String {
     val resolver = context.contentResolver
     val values = ContentValues().apply {
@@ -100,18 +88,4 @@ private fun saveToMediaStoreDownloads(context: Context, feeds: List<OpmlFeed>): 
         if (cursor.moveToFirst()) return cursor.getString(0) + cursor.getString(1)
     }
     throw IOException("Can't read the saved file's name")
-}
-
-@Suppress("DEPRECATION") // The public Downloads directory is the only way to save there before Android 10.
-private fun saveToLegacyDownloads(feeds: List<OpmlFeed>): String {
-    val directory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-    directory.mkdirs()
-    var file = File(directory, EXPORT_FILE_NAME)
-    var copy = 1
-    while (file.exists()) {
-        file = File(directory, "$EXPORT_FILE_BASE_NAME ($copy)$EXPORT_FILE_EXTENSION")
-        copy++
-    }
-    file.outputStream().use { writeOpml(it, feeds) }
-    return file.absolutePath
 }

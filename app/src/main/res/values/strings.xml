@@ -42,9 +42,7 @@
     <string name="opml_export_save">Save to file</string>
     <string name="opml_export_share">Share</string>
     <string name="opml_export_saved">Saved to %1$s</string>
-    <string name="opml_export_save_failed">Couldn\'t save the file.</string>
-    <string name="opml_export_permission_denied">Saving to Downloads needs storage permission.</string>
-    <string name="opml_unreadable">Couldn\'t read this file. Make sure it\'s an OPML subscription list.</string>
+    <string name="opml_export_save_failed">Couldn\'t save the file.</string>    <string name="opml_unreadable">Couldn\'t read this file. Make sure it\'s an OPML subscription list.</string>
     <string name="opml_confirm_title">Import podcasts?</string>
     <string name="opml_import_button">Import</string>
     <plurals name="opml_confirm_in_file">

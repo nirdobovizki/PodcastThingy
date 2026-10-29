@@ -29,6 +29,14 @@ sealed interface OpmlImportState {
     data class Finished(val added: Int, val alreadySubscribed: Int, val failed: List<String>) : OpmlImportState
 }
 
+/** Always asks for confirmation, unless the file has no feeds at all. */
+internal fun stateAfterReading(plan: OpmlImportPlan): OpmlImportState =
+    if (plan.totalInFile == 0) {
+        OpmlImportState.Finished(added = 0, alreadySubscribed = plan.alreadySubscribed, failed = emptyList())
+    } else {
+        OpmlImportState.Confirm(plan)
+    }
+
 // Imports an OPML file: read it, ask for confirmation, then subscribe to each new feed the same way Search does.
 // Runs in the app scope so leaving the screen doesn't stop an import.
 class OpmlImporter(
@@ -48,12 +56,7 @@ class OpmlImporter(
         mutableState.value = OpmlImportState.Reading
         job = scope.launch {
             mutableState.value = try {
-                val plan = OpmlImportPlan.create(readFeeds(uri), repository.subscribedFeedUrls.first())
-                if (plan.newFeeds.isEmpty()) {
-                    OpmlImportState.Finished(added = 0, alreadySubscribed = plan.alreadySubscribed, failed = emptyList())
-                } else {
-                    OpmlImportState.Confirm(plan)
-                }
+                stateAfterReading(OpmlImportPlan.create(readFeeds(uri), repository.subscribedFeedUrls.first()))
             } catch (e: IOException) {
                 OpmlImportState.Unreadable
             } catch (e: XmlPullParserException) {
