@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.ZonedDateTime
 
 /** Starts the download run for episodes marked as requested. */
 fun interface DownloadStarter {
@@ -27,6 +28,7 @@ class DownloadScheduler(context: Context, private val scope: CoroutineScope) : D
 
     private companion object {
         const val WORK_NAME = "downloads"
+        const val NIGHTLY_WORK_NAME = "nightly"
 
         // Marks full downloads, so a replacing request can tell it should update the feeds too.
         const val REFRESH_FEEDS_TAG = "refreshFeeds"
@@ -55,12 +57,28 @@ class DownloadScheduler(context: Context, private val scope: CoroutineScope) : D
 
     /** Downloads the requested episodes. */
     override fun startDownloads() {
-        enqueue(refreshFeeds = false)
+        scope.launch { enqueue(refreshFeeds = false, nightly = false) }
     }
 
     /** Download now: checks every subscribed feed for new episodes, then downloads them and anything requested. */
     fun refreshAndDownload() {
-        enqueue(refreshFeeds = true)
+        scope.launch { enqueue(refreshFeeds = true, nightly = false) }
+    }
+
+    /** The nightly download: a full download that's skipped off Wi-Fi and reports problems on the Player. */
+    suspend fun runNightly() {
+        enqueue(refreshFeeds = true, nightly = true)
+    }
+
+    /**
+     * Schedules the next nightly download at [DownloadRules.NIGHTLY_TIME]. [replace] moves an already scheduled one;
+     * without it (at app start) an already scheduled one stays.
+     */
+    fun scheduleNightly(replace: Boolean) {
+        val delay = DownloadRules.delayUntil(DownloadRules.NIGHTLY_TIME, ZonedDateTime.now())
+        val request = OneTimeWorkRequestBuilder<NightlyWorker>().setInitialDelay(delay).build()
+        val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        workManager.enqueueUniqueWork(NIGHTLY_WORK_NAME, policy, request)
     }
 
     /** Stops the running download run and any queued after it. */
@@ -68,26 +86,29 @@ class DownloadScheduler(context: Context, private val scope: CoroutineScope) : D
         workManager.cancelUniqueWork(WORK_NAME)
     }
 
-    private fun enqueue(refreshFeeds: Boolean) {
-        scope.launch {
-            enqueueLock.withLock {
-                val queued = workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME).first().map { info ->
-                    val status = when {
-                        info.state == WorkInfo.State.RUNNING -> QueuedRun.Status.RUNNING
-                        info.state.isFinished -> QueuedRun.Status.FINISHED
-                        else -> QueuedRun.Status.WAITING
-                    }
-                    QueuedRun(status, REFRESH_FEEDS_TAG in info.tags)
+    private suspend fun enqueue(refreshFeeds: Boolean, nightly: Boolean) {
+        enqueueLock.withLock {
+            val queued = workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME).first().map { info ->
+                val status = when {
+                    info.state == WorkInfo.State.RUNNING -> QueuedRun.Status.RUNNING
+                    info.state.isFinished -> QueuedRun.Status.FINISHED
+                    else -> QueuedRun.Status.WAITING
                 }
-                val queueRequest = DownloadRules.queueRequest(queued, refreshFeeds)
-                val builder = OneTimeWorkRequestBuilder<DownloadWorker>()
-                    .setInputData(workDataOf(DownloadWorker.KEY_REFRESH_FEEDS to queueRequest.refreshFeeds))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                if (queueRequest.refreshFeeds) builder.addTag(REFRESH_FEEDS_TAG)
-                val policy = if (queueRequest.append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
-                // Waits until WorkManager stored it, so the next request sees it.
-                workManager.enqueueUniqueWork(WORK_NAME, policy, builder.build()).await()
+                QueuedRun(status, REFRESH_FEEDS_TAG in info.tags)
             }
+            val queueRequest = DownloadRules.queueRequest(queued, refreshFeeds)
+            val builder = OneTimeWorkRequestBuilder<DownloadWorker>()
+                .setInputData(
+                    workDataOf(
+                        DownloadWorker.KEY_REFRESH_FEEDS to queueRequest.refreshFeeds,
+                        DownloadWorker.KEY_NIGHTLY to nightly,
+                    ),
+                )
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            if (queueRequest.refreshFeeds) builder.addTag(REFRESH_FEEDS_TAG)
+            val policy = if (queueRequest.append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+            // Waits until WorkManager stored it, so the next request sees it.
+            workManager.enqueueUniqueWork(WORK_NAME, policy, builder.build()).await()
         }
     }
 }

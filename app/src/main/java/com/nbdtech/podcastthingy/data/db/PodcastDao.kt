@@ -69,8 +69,18 @@ abstract class PodcastDao {
     abstract suspend fun clearFilePath(episodeId: Long)
 
     /** Skip all queued episodes of a podcast: they leave the queue as played. */
-    @Query("UPDATE episodes SET played = 1 WHERE podcastId = :podcastId AND filePath IS NOT NULL AND played = 0")
-    abstract suspend fun markQueuedPlayed(podcastId: Long)
+    @Query(
+        """UPDATE episodes SET played = 1, playedAt = :playedAt
+           WHERE podcastId = :podcastId AND filePath IS NOT NULL AND played = 0""",
+    )
+    abstract suspend fun markQueuedPlayed(podcastId: Long, playedAt: Long)
+
+    @Query("SELECT * FROM episodes WHERE played = 1 AND filePath IS NOT NULL")
+    abstract suspend fun playedOnDevice(): List<EpisodeEntity>
+
+    /** The episode's file and saved cover were deleted: it's no longer on the device. */
+    @Query("UPDATE episodes SET filePath = NULL, coverPath = NULL WHERE id = :episodeId")
+    abstract suspend fun clearDownload(episodeId: Long)
 
     @Query("SELECT * FROM podcasts WHERE subscribed = 1 ORDER BY title COLLATE NOCASE")
     abstract suspend fun subscribedPodcasts(): List<PodcastEntity>
@@ -118,11 +128,15 @@ abstract class PodcastDao {
     @Query("SELECT COUNT(*) FROM episodes WHERE downloadRequested = 1 AND filePath IS NULL AND downloadFailed = 0")
     abstract suspend fun pendingDownloadCount(): Int
 
-    @Query("UPDATE episodes SET played = :played WHERE id = :episodeId")
-    abstract suspend fun setPlayed(episodeId: Long, played: Boolean)
+    /** [playedAt] is when it was played, or null when marking it as not played. */
+    @Query("UPDATE episodes SET played = :played, playedAt = :playedAt WHERE id = :episodeId")
+    abstract suspend fun setPlayed(episodeId: Long, played: Boolean, playedAt: Long?)
 
     /** Downloading an episode marks it as not played. */
-    @Query("UPDATE episodes SET downloadRequested = 1, downloadFailed = 0, played = 0 WHERE id IN (:episodeIds)")
+    @Query(
+        """UPDATE episodes SET downloadRequested = 1, downloadFailed = 0, played = 0, playedAt = NULL
+           WHERE id IN (:episodeIds)""",
+    )
     abstract suspend fun requestDownloads(episodeIds: List<Long>)
 
     @Query("UPDATE episodes SET filePath = :filePath, downloadRequested = 0, downloadFailed = 0 WHERE id = :episodeId")

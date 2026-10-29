@@ -51,6 +51,8 @@ object AppIcons {
 
     val Check: ImageVector = strokeIcon("Check", 2.2f, "M5,12L10,17L19,6")
 
+    val Close: ImageVector = strokeIcon("Close", 2f, "M6,6L18,18M18,6L6,18")
+
     val Warning: ImageVector = strokeIcon(
         "Warning",
         1.6f,

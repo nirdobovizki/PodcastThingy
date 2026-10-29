@@ -11,12 +11,16 @@ import androidx.work.WorkerParameters
 import com.nbdtech.podcastthingy.PodcastThingyApp
 import com.nbdtech.podcastthingy.R
 
-// Runs one download pass: optionally refresh every subscribed feed, then download requested episodes one at a time
-// until none are left. Runs as a foreground service so it finishes after the user leaves the app.
+// Runs one download pass: delete old played episodes, optionally refresh every subscribed feed, then download
+// requested episodes one at a time until none are left or free space runs low. Runs as a foreground service so it
+// finishes after the user leaves the app.
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     companion object {
         const val KEY_REFRESH_FEEDS = "refreshFeeds"
+
+        /** The nightly run: skipped off Wi-Fi, and reports problems as a banner on the Player. */
+        const val KEY_NIGHTLY = "nightly"
         private const val CHANNEL_ID = "downloads"
         private const val NOTIFICATION_ID = 1
     }
@@ -24,38 +28,68 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val app = applicationContext as PodcastThingyApp
         val repository = app.repository
+        val nightlyPrefs = app.nightlyPrefs
+        val nightly = inputData.getBoolean(KEY_NIGHTLY, false)
+
+        // Any download run replaces last night's error banner.
+        nightlyPrefs.setOutcome(null)
+        if (nightly) {
+            val onWifi = isOnWifi(applicationContext) && !DebugOverrides.noWifi
+            val skipped = NightlyOutcome.beforeRun(DownloadRules.NIGHTLY_WIFI_ONLY, onWifi)
+            if (skipped != null) {
+                nightlyPrefs.setOutcome(skipped)
+                return Result.success()
+            }
+        }
         try {
             setForeground(getForegroundInfo())
         } catch (e: IllegalStateException) {
             // Android may refuse a foreground service started from the background; download anyway.
         }
+        repository.deleteOldPlayedEpisodes()
 
         // A full download updates every feed first, then downloads.
+        var feedCount = 0
+        var failedFeeds = 0
         if (inputData.getBoolean(KEY_REFRESH_FEEDS, false)) {
             repository.clearEpisodeDownloadFailures()
             val podcasts = repository.subscribedPodcasts()
-            var failedFeeds = 0
+            feedCount = podcasts.size
             podcasts.forEachIndexed { index, podcast ->
                 setProgress(DownloadProgress(true, index + 1, podcasts.size, podcast.title, "", null).toData())
                 if (!repository.refreshFeed(podcast)) failedFeeds++
             }
             val result = DownloadResult.afterFeedUpdate(
-                feedCount = podcasts.size,
+                feedCount = feedCount,
                 failedFeeds = failedFeeds,
                 pendingDownloads = repository.pendingDownloadCount(),
                 now = System.currentTimeMillis(),
             )
-            if (result != null) return Result.success(result.toData())
+            if (result != null) {
+                if (nightly) {
+                    nightlyPrefs.setOutcome(
+                        NightlyOutcome.afterRun(stoppedForStorage = false, failedEpisodes = 0, feedCount, failedFeeds),
+                    )
+                }
+                return Result.success(result.toData())
+            }
         }
 
         var done = 0
+        var failedEpisodes = 0
+        var stoppedForStorage = false
         while (true) {
             val episode = repository.nextPendingDownload() ?: break
+            // Played episodes beyond the kept ones were deleted above; nothing else is deleted to make room.
+            if (repository.isLowOnSpace()) {
+                stoppedForStorage = true
+                break
+            }
             val podcastTitle = repository.podcastTitle(episode.podcastId)
             var shownPercent: Int? = null
             val startTotal = done + repository.pendingDownloadCount()
             setProgress(DownloadProgress(false, done + 1, startTotal, podcastTitle, episode.title, null).toData())
-            repository.download(episode) { percent ->
+            val downloaded = repository.download(episode) { percent ->
                 if (percent != shownPercent) {
                     shownPercent = percent
                     // Counted again on every update so episodes requested meanwhile show up in the total.
@@ -63,7 +97,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     setProgress(DownloadProgress(false, done + 1, total, podcastTitle, episode.title, percent).toData())
                 }
             }
+            if (!downloaded) failedEpisodes++
             done++
+        }
+        if (nightly) {
+            nightlyPrefs.setOutcome(NightlyOutcome.afterRun(stoppedForStorage, failedEpisodes, feedCount, failedFeeds))
         }
         return Result.success()
     }

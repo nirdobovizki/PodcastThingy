@@ -10,11 +10,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.download.DebugOverrides
+import com.nbdtech.podcastthingy.data.download.DownloadScheduler
 import kotlinx.coroutines.launch
 
 // Debug builds only: forces conditions that are hard to reach by hand. Removed after step 15.
 @Composable
-fun DebugMenuDialog(repository: PodcastRepository, onClose: () -> Unit) {
+fun DebugMenuDialog(repository: PodcastRepository, downloadScheduler: DownloadScheduler, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val run = { action: suspend () -> Unit ->
         scope.launch {
@@ -30,6 +32,19 @@ fun DebugMenuDialog(repository: PodcastRepository, onClose: () -> Unit) {
                 DebugAction(stringResource(R.string.debug_add_broken_feed)) { run { repository.addBrokenFeedPodcast() } }
                 DebugAction(stringResource(R.string.debug_fail_downloads)) { run { repository.markAllDownloadsFailed() } }
                 DebugAction(stringResource(R.string.debug_clear_errors)) { run { repository.clearAllErrors() } }
+                DebugAction(stringResource(R.string.debug_run_nightly)) { run { downloadScheduler.runNightly() } }
+                DebugAction(
+                    stringResource(if (DebugOverrides.noWifi) R.string.debug_no_wifi_off else R.string.debug_no_wifi_on),
+                ) { run { DebugOverrides.noWifi = !DebugOverrides.noWifi } }
+                DebugAction(
+                    stringResource(
+                        if (DebugOverrides.lowSpace) R.string.debug_low_space_off else R.string.debug_low_space_on,
+                    ),
+                ) { run { DebugOverrides.lowSpace = !DebugOverrides.lowSpace } }
+                DebugAction(stringResource(R.string.debug_fail_next_feed)) { run { DebugOverrides.failNextFeed = true } }
+                DebugAction(stringResource(R.string.debug_fail_next_episode)) {
+                    run { DebugOverrides.failNextEpisode = true }
+                }
             }
         },
         confirmButton = { DebugAction(stringResource(R.string.cancel), onClose) },

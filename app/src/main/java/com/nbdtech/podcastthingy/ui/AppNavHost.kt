@@ -35,6 +35,7 @@ import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import com.nbdtech.podcastthingy.data.download.NightlyPrefs
 import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
@@ -42,6 +43,7 @@ import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import com.nbdtech.podcastthingy.playback.PlaybackRules
 import com.nbdtech.podcastthingy.ui.common.DownloadBanner
 import com.nbdtech.podcastthingy.ui.common.DownloadResultBanner
+import com.nbdtech.podcastthingy.ui.common.NightlyErrorBanner
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
 import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
@@ -89,6 +91,7 @@ fun AppNavHost(
     downloadScheduler: DownloadScheduler,
     playback: PlaybackConnection,
     playbackPrefs: PlaybackPrefs,
+    nightlyPrefs: NightlyPrefs,
     modifier: Modifier = Modifier,
 ) {
     val playerEpisode by repository.playerEpisode.collectAsState(initial = null)
@@ -124,6 +127,16 @@ fun AppNavHost(
             DownloadResultBanner(result, onClose = { closedResultAt = result.finishedAt }, bannerModifier)
         }
     }
+    // The Player also shows last night's error banner, when no download banner is showing.
+    val nightlyOutcome by nightlyPrefs.outcome.collectAsState(initial = null)
+    val playerBanner: @Composable (Modifier) -> Unit = { bannerModifier ->
+        val outcome = nightlyOutcome
+        if (downloadProgress != null || downloadResult != null) {
+            downloadBanner(bannerModifier)
+        } else if (outcome != null) {
+            NightlyErrorBanner(outcome, onDismiss = { scope.launch { nightlyPrefs.setOutcome(null) } }, bannerModifier)
+        }
+    }
     // Download now warns first when it would use mobile data.
     val downloadNow = {
         if (isOnWifi(context)) downloadScheduler.refreshAndDownload() else showingWifiWarning = true
@@ -138,7 +151,7 @@ fun AppNavHost(
 
     OpmlImportDialog(opmlImporter)
     if (exportingOpml) OpmlExportDialog(repository, onClose = { exportingOpml = false })
-    if (showingDebugMenu) DebugMenuDialog(repository, onClose = { showingDebugMenu = false })
+    if (showingDebugMenu) DebugMenuDialog(repository, downloadScheduler, onClose = { showingDebugMenu = false })
     val episodeToDebug = debuggingEpisode
     if (episodeToDebug != null) EpisodeDebugDialog(repository, episodeToDebug, onClose = { debuggingEpisode = null })
     if (showingWifiWarning) {
@@ -173,7 +186,7 @@ fun AppNavHost(
                     episode = playerEpisode,
                     playback = playbackState,
                     speed = speed,
-                    downloadBanner = downloadBanner,
+                    downloadBanner = playerBanner,
                     onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
                     onDownloadNow = downloadNow,
                     onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },

@@ -5,6 +5,7 @@ import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import com.nbdtech.podcastthingy.data.download.NightlyPrefs
 import com.nbdtech.podcastthingy.data.net.HttpsFirstInterceptor
 import com.nbdtech.podcastthingy.data.net.UserAgentInterceptor
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
@@ -33,6 +34,8 @@ class PodcastThingyApp : Application() {
 
     val downloadScheduler: DownloadScheduler by lazy { DownloadScheduler(this, appScope) }
 
+    val nightlyPrefs: NightlyPrefs by lazy { NightlyPrefs(this) }
+
     val playbackPrefs: PlaybackPrefs by lazy { PlaybackPrefs(this) }
 
     val repository: PodcastRepository by lazy {
@@ -60,4 +63,10 @@ class PodcastThingyApp : Application() {
     val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs) }
 
     val playback: PlaybackConnection by lazy { PlaybackConnection(this, queuePlayer, playbackPrefs, appScope) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Keeps the nightly download scheduled; after the first night it reschedules itself.
+        downloadScheduler.scheduleNightly(replace = false)
+    }
 }

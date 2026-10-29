@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,9 +27,13 @@ import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.download.DownloadProgress
 import com.nbdtech.podcastthingy.data.download.DownloadResult
+import com.nbdtech.podcastthingy.data.download.DownloadRules
+import com.nbdtech.podcastthingy.data.download.NightlyOutcome
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.BannerBackground
 import com.nbdtech.podcastthingy.ui.theme.BannerTrack
+import com.nbdtech.podcastthingy.ui.theme.ErrorBannerBackground
+import com.nbdtech.podcastthingy.ui.theme.ErrorBannerIcon
 
 private const val FULL_PERCENT = 100
 
@@ -60,6 +65,37 @@ fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: M
 fun DownloadResultBanner(result: DownloadResult, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val title = stringResource(if (result.feedsFailed) R.string.banner_download_error else R.string.banner_no_new_episodes)
     BannerLayout(title, detail = "", FULL_PERCENT, stringResource(R.string.close), onClose, modifier)
+}
+
+/** Why last night's download needs attention; on the Player only. X dismisses it. */
+@Composable
+fun NightlyErrorBanner(outcome: NightlyOutcome, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val text = when (outcome) {
+        NightlyOutcome.SKIPPED -> stringResource(R.string.nightly_skipped)
+        NightlyOutcome.STOPPED -> stringResource(R.string.nightly_stopped, DownloadRules.MIN_FREE_GIGABYTES)
+        NightlyOutcome.HAD_ERRORS -> stringResource(R.string.nightly_had_errors)
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ErrorBannerBackground, RoundedCornerShape(12.dp))
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Warning, contentDescription = null, Modifier.size(18.dp), tint = ErrorBannerIcon)
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+        )
+        IconButton(onClick = onDismiss) {
+            Icon(AppIcons.Close, stringResource(R.string.dismiss), Modifier.size(18.dp))
+        }
+    }
 }
 
 /** [percent] null shows a moving bar, for downloads of unknown size. */

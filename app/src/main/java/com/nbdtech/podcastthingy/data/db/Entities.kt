@@ -76,4 +76,6 @@ data class EpisodeEntity(
     @ColumnInfo(defaultValue = "0") val downloadRequested: Boolean = false,
     /** The last download attempt failed; it's retried by the next full download run, not immediately. */
     @ColumnInfo(defaultValue = "0") val downloadFailed: Boolean = false,
+    /** When it was marked as played, or null when not played; played episodes kept on the device go by this. */
+    val playedAt: Long? = null,
 )

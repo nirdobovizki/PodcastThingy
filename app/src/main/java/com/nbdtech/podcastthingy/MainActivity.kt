@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                         downloadScheduler = app.downloadScheduler,
                         playback = app.playback,
                         playbackPrefs = app.playbackPrefs,
+                        nightlyPrefs = app.nightlyPrefs,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }

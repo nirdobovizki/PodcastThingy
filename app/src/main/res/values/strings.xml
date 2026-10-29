@@ -81,6 +81,10 @@
     <string name="banner_no_new_episodes">No new episodes</string>
     <string name="banner_download_error">Download error</string>
     <string name="close">Close</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="nightly_skipped">Last night’s download was skipped: not on Wi-Fi.</string>
+    <string name="nightly_stopped">Last night’s download stopped: less than %1$d GB free and nothing left to delete.</string>
+    <string name="nightly_had_errors">Last night’s download had errors. See Podcasts for details.</string>
     <string name="banner_percent">%1$d%%</string>
     <string name="not_on_wifi_title">Not on Wi-Fi</string>
     <string name="not_on_wifi_message">Download over mobile data?</string>
@@ -96,6 +100,13 @@
     <string name="debug_add_broken_feed">Add a podcast whose feed fails</string>
     <string name="debug_fail_downloads">Mark every podcast\'s last download as failed</string>
     <string name="debug_clear_errors">Clear all podcast errors</string>
+    <string name="debug_run_nightly">Run the nightly job now</string>
+    <string name="debug_no_wifi_on">Pretend there\'s no Wi-Fi</string>
+    <string name="debug_no_wifi_off">Stop pretending there\'s no Wi-Fi</string>
+    <string name="debug_low_space_on">Pretend free space is low</string>
+    <string name="debug_low_space_off">Stop pretending free space is low</string>
+    <string name="debug_fail_next_feed">Make the next feed update fail</string>
+    <string name="debug_fail_next_episode">Make the next episode download fail</string>
 
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>

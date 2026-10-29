@@ -7,8 +7,10 @@ import com.nbdtech.podcastthingy.data.db.PodcastDao
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
 import com.nbdtech.podcastthingy.data.db.PodcastListItem
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import com.nbdtech.podcastthingy.data.download.DebugOverrides
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.DownloadStarter
+import com.nbdtech.podcastthingy.data.download.PlayedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
@@ -52,6 +54,7 @@ class PodcastRepository(
         const val SKIP_PUSH_DOWN = 3
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
         const val PARTIAL_FILE_EXTENSION = ".part"
+        const val BYTES_PER_GIGABYTE = 1024L * 1024 * 1024
         const val PODCAST_COVER_PREFIX = "podcast-"
         const val EPISODE_COVER_PREFIX = "episode-"
     }
@@ -119,7 +122,7 @@ class PodcastRepository(
         val items = queueItems(dao.observeQueueEpisodes().first())
         val skipped = playbackPrefs.skippedEpisodeIds.first()
         val nextEpisodeId = QueueNavigation.afterFinishing(items, episodeId, skipped, QUEUE_SPACING, SKIP_PUSH_DOWN)
-        dao.setPlayed(episodeId, true)
+        dao.setPlayed(episodeId, true, System.currentTimeMillis())
         // Previous starts it again from the beginning.
         dao.savePosition(episodeId, 0)
         return nextEpisodeId
@@ -134,7 +137,7 @@ class PodcastRepository(
         val result = QueueNavigation.previous(playbackPrefs.history.first(), currentEpisodeId, available)
         playbackPrefs.setHistory(result.history)
         val previousEpisodeId = result.previousEpisodeId ?: return null
-        dao.setPlayed(previousEpisodeId, false)
+        dao.setPlayed(previousEpisodeId, false, playedAt = null)
         return previousEpisodeId
     }
 
@@ -162,17 +165,17 @@ class PodcastRepository(
 
     /** Delete from the queue (same as "not interested"): marks the episode as played. */
     suspend fun removeFromQueue(episodeId: Long) {
-        dao.setPlayed(episodeId, true)
+        dao.setPlayed(episodeId, true, System.currentTimeMillis())
     }
 
     /** Undo of [removeFromQueue]: the recalculated order puts the episode back where it was. */
     suspend fun restoreToQueue(episodeId: Long) {
-        dao.setPlayed(episodeId, false)
+        dao.setPlayed(episodeId, false, playedAt = null)
     }
 
     /** "Skip all queued episodes" on the Podcasts screen. */
     suspend fun skipQueuedEpisodes(podcastId: Long) {
-        dao.markQueuedPlayed(podcastId)
+        dao.markQueuedPlayed(podcastId, System.currentTimeMillis())
     }
 
     /** Emits null when the podcast doesn't exist, for example after unsubscribing. */
@@ -185,7 +188,7 @@ class PodcastRepository(
     fun episodesOfFeed(feedUrl: String): Flow<List<EpisodeEntity>> = dao.observeEpisodesOfFeed(feedUrl)
 
     suspend fun setPlayed(episodeId: Long, played: Boolean) {
-        dao.setPlayed(episodeId, played)
+        dao.setPlayed(episodeId, played, if (played) System.currentTimeMillis() else null)
     }
 
     /** Downloads the episode, marking it as not played. */
@@ -345,6 +348,10 @@ class PodcastRepository(
      */
     suspend fun refreshFeed(podcast: PodcastEntity): Boolean {
         val feed = try {
+            if (DebugOverrides.failNextFeed) {
+                DebugOverrides.failNextFeed = false
+                throw IOException("Debug menu: failing this feed update")
+            }
             fetchFeed(podcast.feedUrl)
         } catch (e: IOException) {
             null
@@ -370,10 +377,14 @@ class PodcastRepository(
      * Downloads the episode's audio file, reporting progress in percent (null when the size isn't known). A failure
      * is recorded on the episode and its podcast instead of being thrown.
      */
-    suspend fun download(episode: EpisodeEntity, onProgress: suspend (Int?) -> Unit) {
+    suspend fun download(episode: EpisodeEntity, onProgress: suspend (Int?) -> Unit): Boolean {
         val file = File(episodesDirectory, episode.id.toString() + DownloadRules.fileExtension(episode.audioUrl))
         val partialFile = File(episodesDirectory, episode.id.toString() + PARTIAL_FILE_EXTENSION)
         val succeeded = try {
+            if (DebugOverrides.failNextEpisode) {
+                DebugOverrides.failNextEpisode = false
+                throw IOException("Debug menu: failing this episode download")
+            }
             withContext(Dispatchers.IO) { downloadTo(episode.audioUrl, partialFile, file, onProgress) }
             true
         } catch (e: CancellationException) {
@@ -402,6 +413,29 @@ class PodcastRepository(
             dao.setEpisodeDownloadFailed(episode.id)
             dao.setPodcastDownloadFailed(episode.podcastId, true)
         }
+        return succeeded
+    }
+
+    /** Deletes played episodes from the device, all but the [DownloadRules.PLAYED_EPISODES_KEPT] played last. */
+    suspend fun deleteOldPlayedEpisodes() {
+        val played = dao.playedOnDevice()
+        val toDelete = DownloadRules.playedToDelete(
+            played.map { PlayedEpisode(it.id, it.playedAt) },
+            DownloadRules.PLAYED_EPISODES_KEPT,
+        ).toSet()
+        for (episode in played.filter { it.id in toDelete }) {
+            withContext(Dispatchers.IO) {
+                episode.filePath?.let { File(it).delete() }
+                episode.coverPath?.let { File(it).delete() }
+            }
+            dao.clearDownload(episode.id)
+        }
+    }
+
+    /** Below the minimum free space, new episodes aren't downloaded. */
+    suspend fun isLowOnSpace(): Boolean = withContext(Dispatchers.IO) {
+        episodesDirectory.mkdirs()
+        DebugOverrides.lowSpace || episodesDirectory.usableSpace < DownloadRules.MIN_FREE_GIGABYTES * BYTES_PER_GIGABYTE
     }
 
     // Writes to a partial file first so an interrupted download never looks complete.

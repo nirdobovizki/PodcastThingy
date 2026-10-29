@@ -18,6 +18,10 @@ val AccentTagBackground = Color(0xFF2A1E18)
 val BannerBackground = Color(0xFF24242C)
 val BannerTrack = Color(0xFF3A3A44)
 
+// Last night's download error banner on the Player.
+val ErrorBannerBackground = Color(0xFF3A2A14)
+val ErrorBannerIcon = Color(0xFFF5C64B)
+
 // Undo snackbar: light on the dark screens.
 val SnackbarBackground = Color(0xFFF5F5F2)
 val SnackbarText = Color(0xFF121217)

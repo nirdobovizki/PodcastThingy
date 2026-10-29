@@ -2,9 +2,18 @@ package com.nbdtech.podcastthingy.data.download
 
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.Locale
 
 object DownloadRules {
+
+    // Defaults until the Settings screen (step 12) makes them configurable.
+    const val PLAYED_EPISODES_KEPT = 10
+    const val MIN_FREE_GIGABYTES = 5
+    const val NIGHTLY_WIFI_ONLY = true
+    val NIGHTLY_TIME: LocalTime = LocalTime.of(2, 0)
 
     private const val DEFAULT_EXTENSION = ".mp3"
     private const val MAX_EXTENSION_LENGTH = 4
@@ -36,6 +45,23 @@ object DownloadRules {
     /** Null when the total size isn't known. */
     fun percent(downloadedBytes: Long, totalBytes: Long): Int? =
         if (totalBytes <= 0) null else (downloadedBytes * FULL_PERCENT / totalBytes).toInt()
+
+    /**
+     * The played episodes to delete from the device: all but the [keep] played most recently, by when they were
+     * played (not when they were published). Episodes without a play time count as played first.
+     */
+    fun playedToDelete(played: List<PlayedEpisode>, keep: Int): List<Long> =
+        played
+            .sortedWith(compareBy<PlayedEpisode> { it.playedAt != null }.thenBy { it.playedAt })
+            .dropLast(keep)
+            .map { it.id }
+
+    /** How long from [now] until the next [time] of day; a full day when it's exactly that time. */
+    fun delayUntil(time: LocalTime, now: ZonedDateTime): Duration {
+        var next = now.with(time)
+        if (!next.isAfter(now)) next = next.plusDays(1)
+        return Duration.between(now, next)
+    }
 
     /**
      * A request while a run is going is appended, so it runs right after and picks up anything the current run
