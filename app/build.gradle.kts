@@ -33,6 +33,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG hides the debug menu in release builds.
+        buildConfig = true
     }
 }
 

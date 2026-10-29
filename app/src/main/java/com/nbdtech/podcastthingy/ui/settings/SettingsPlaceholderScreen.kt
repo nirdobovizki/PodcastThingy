@@ -18,9 +18,15 @@ import com.nbdtech.podcastthingy.ui.common.ScreenHeader
 
 // Temporary Settings screen with the OPML import and export buttons. The real Settings rows arrive in step 12.
 @Composable
-fun SettingsPlaceholderScreen(onBack: () -> Unit, onImportOpml: () -> Unit, onExportOpml: () -> Unit) {
+fun SettingsPlaceholderScreen(
+    onBack: () -> Unit,
+    onImportOpml: () -> Unit,
+    onExportOpml: () -> Unit,
+    onOpenDebugMenu: (() -> Unit)?,
+) {
     Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.settings), onBack = onBack)
+        // Long-pressing the title opens the debug menu in debug builds.
+        ScreenHeader(title = stringResource(R.string.settings), onBack = onBack, onTitleLongClick = onOpenDebugMenu)
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

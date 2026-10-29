@@ -4,6 +4,7 @@ import android.util.Xml
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastDao
 import com.nbdtech.podcastthingy.data.db.PodcastEntity
+import com.nbdtech.podcastthingy.data.db.PodcastListItem
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
@@ -21,7 +22,38 @@ class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpCli
 
     val podcasts: Flow<List<PodcastEntity>> = dao.observePodcasts()
 
+    val podcastList: Flow<List<PodcastListItem>> = dao.observePodcastList()
+
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
+
+    /** Removes the podcast and its episodes. */
+    suspend fun unsubscribe(podcastId: Long) {
+        dao.deletePodcast(podcastId)
+    }
+
+    /** Debug menu only: adds a podcast whose feed update failed, as if its feed URL stopped working. */
+    suspend fun addBrokenFeedPodcast() {
+        val id = System.currentTimeMillis()
+        val podcast = PodcastEntity(
+            feedUrl = "https://debug.invalid/broken-feed-$id.xml",
+            title = "Broken feed $id",
+            author = "",
+            description = "",
+            artworkUrl = null,
+            feedUpdateFailed = true,
+        )
+        dao.insertPodcastWithEpisodes(podcast, emptyList())
+    }
+
+    /** Debug menu only. */
+    suspend fun markAllDownloadsFailed() {
+        dao.markAllDownloadsFailed()
+    }
+
+    /** Debug menu only. */
+    suspend fun clearAllErrors() {
+        dao.clearAllErrors()
+    }
 
     /** Throws IOException on network failure, JSONException on an unreadable response. */
     suspend fun search(term: String): List<SearchResult> = withContext(Dispatchers.IO) {

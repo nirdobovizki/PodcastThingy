@@ -13,8 +13,28 @@ abstract class PodcastDao {
     @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE")
     abstract fun observePodcasts(): Flow<List<PodcastEntity>>
 
+    @Query(
+        """SELECT podcasts.*, MAX(episodes.publishedAt) AS latestEpisodeAt
+           FROM podcasts LEFT JOIN episodes ON episodes.podcastId = podcasts.id
+           GROUP BY podcasts.id
+           ORDER BY podcasts.title COLLATE NOCASE""",
+    )
+    abstract fun observePodcastList(): Flow<List<PodcastListItem>>
+
     @Query("SELECT feedUrl FROM podcasts")
     abstract fun observeFeedUrls(): Flow<List<String>>
+
+    /** Its episodes are deleted with it. */
+    @Query("DELETE FROM podcasts WHERE id = :podcastId")
+    abstract suspend fun deletePodcast(podcastId: Long)
+
+    // Debug menu only.
+    @Query("UPDATE podcasts SET downloadFailed = 1")
+    abstract suspend fun markAllDownloadsFailed()
+
+    // Debug menu only.
+    @Query("UPDATE podcasts SET feedUpdateFailed = 0, downloadFailed = 0")
+    abstract suspend fun clearAllErrors()
 
     /** Returns the new row id, or -1 when a podcast with the same feed URL already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)

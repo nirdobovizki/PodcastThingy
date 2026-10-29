@@ -14,11 +14,20 @@
     <string name="queue_with_count">Queue, %1$d episodes</string>
 
     <string name="placeholder_player">Nothing playing yet.\nThe player arrives in step 8.</string>
-    <string name="placeholder_podcasts">Placeholder. The real Podcasts screen arrives in step 4.</string>
     <string name="placeholder_episode_list">Placeholder. The Episode List arrives in step 5.</string>
     <string name="placeholder_queue">Placeholder. The Queue arrives in step 7.</string>
     <string name="placeholder_settings">Placeholder. Settings arrive in step 12.</string>
     <string name="no_subscriptions">No subscriptions yet. Tap + to find a podcast.</string>
+    <string name="podcast_latest">Latest: %1$s</string>
+    <string name="podcast_no_episodes">No episodes</string>
+    <string name="podcast_feed_update_failed">Feed update failed</string>
+    <string name="podcast_download_failed">Last episode download failed</string>
+    <string name="podcast_more_options">More options for %1$s</string>
+    <string name="skip_all_queued">Skip all queued episodes</string>
+    <string name="unsubscribe_menu">Unsubscribe…</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_title">Unsubscribe from %1$s?</string>
+    <string name="unsubscribe_message">All of its downloaded episodes will be deleted from this device.</string>
 
     <string name="search_podcasts">Search podcasts</string>
     <string name="search_button">Search</string>
@@ -32,6 +41,11 @@
     <string name="feed_error">Couldn\'t load this podcast\'s feed.</string>
     <string name="retry">Retry</string>
     <string name="download_episode">Download %1$s</string>
+
+    <string name="debug_menu">Debug menu</string>
+    <string name="debug_add_broken_feed">Add a podcast whose feed fails</string>
+    <string name="debug_fail_downloads">Mark every podcast\'s last download as failed</string>
+    <string name="debug_clear_errors">Clear all podcast errors</string>
 
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>

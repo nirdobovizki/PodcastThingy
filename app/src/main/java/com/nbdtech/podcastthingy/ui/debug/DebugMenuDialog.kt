@@ -1,0 +1,44 @@
+package com.nbdtech.podcastthingy.ui.debug
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
+import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.PodcastRepository
+import kotlinx.coroutines.launch
+
+// Debug builds only: forces conditions that are hard to reach by hand. Removed after step 15.
+@Composable
+fun DebugMenuDialog(repository: PodcastRepository, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val run = { action: suspend () -> Unit ->
+        scope.launch {
+            action()
+            onClose()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.debug_menu)) },
+        text = {
+            Column {
+                DebugAction(stringResource(R.string.debug_add_broken_feed)) { run { repository.addBrokenFeedPodcast() } }
+                DebugAction(stringResource(R.string.debug_fail_downloads)) { run { repository.markAllDownloadsFailed() } }
+                DebugAction(stringResource(R.string.debug_clear_errors)) { run { repository.clearAllErrors() } }
+            }
+        },
+        confirmButton = { DebugAction(stringResource(R.string.cancel), onClose) },
+    )
+}
+
+@Composable
+private fun DebugAction(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(label, color = MaterialTheme.colorScheme.primary)
+    }
+}

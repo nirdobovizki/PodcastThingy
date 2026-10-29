@@ -1,5 +1,7 @@
 package com.nbdtech.podcastthingy.data.db
 
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -14,6 +16,16 @@ data class PodcastEntity(
     val author: String,
     val description: String,
     val artworkUrl: String?,
+    /** The last feed update failed. */
+    @ColumnInfo(defaultValue = "0") val feedUpdateFailed: Boolean = false,
+    /** The last episode download failed. */
+    @ColumnInfo(defaultValue = "0") val downloadFailed: Boolean = false,
+)
+
+/** A podcast with the publish date of its newest episode, or null when it has none. */
+data class PodcastListItem(
+    @Embedded val podcast: PodcastEntity,
+    val latestEpisodeAt: Long?,
 )
 
 @Entity(

@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,17 +16,20 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nbdtech.podcastthingy.BuildConfig
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.ui.common.PlaceholderScreen
+import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.opml.OpmlImportDialog
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
-import com.nbdtech.podcastthingy.ui.podcasts.PodcastsPlaceholderScreen
+import com.nbdtech.podcastthingy.ui.podcasts.PodcastsScreen
 import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
 import com.nbdtech.podcastthingy.ui.settings.SettingsPlaceholderScreen
+import kotlinx.coroutines.launch
 
 object Routes {
     const val PLAYER = "player"
@@ -50,8 +54,10 @@ private fun NavController.openOverPlayer(route: String) {
 fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
-    val podcasts by repository.podcasts.collectAsState(initial = emptyList())
+    val podcasts by repository.podcastList.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     var exportingOpml by remember { mutableStateOf(false) }
+    var showingDebugMenu by remember { mutableStateOf(false) }
     // Any file type, because OPML files are often labeled as plain XML or as unknown binary.
     val pickOpmlFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) opmlImporter.open(uri)
@@ -59,6 +65,7 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
 
     OpmlImportDialog(opmlImporter)
     if (exportingOpml) OpmlExportDialog(repository, onClose = { exportingOpml = false })
+    if (showingDebugMenu) DebugMenuDialog(repository, onClose = { showingDebugMenu = false })
 
     NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = modifier) {
         composable(Routes.PLAYER) {
@@ -71,12 +78,16 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
             )
         }
         composable(Routes.PODCASTS) {
-            PodcastsPlaceholderScreen(
-                podcastNames = podcasts.map { it.title },
+            PodcastsScreen(
+                podcasts = podcasts,
                 onBack = goBack,
                 onDownloadNow = {},
                 onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
+                // The Episode List shows the chosen podcast from step 5.
                 onOpenEpisodeList = { navController.openOverPlayer(Routes.EPISODE_LIST) },
+                // The queue arrives in step 7.
+                onSkipQueued = {},
+                onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
             )
         }
         composable(Routes.SEARCH) {
@@ -97,6 +108,7 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
                 onBack = goBack,
                 onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
                 onExportOpml = { exportingOpml = true },
+                onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
             )
         }
     }

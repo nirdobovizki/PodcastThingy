@@ -1,11 +1,19 @@
 package com.nbdtech.podcastthingy.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [PodcastEntity::class, EpisodeEntity::class], version = 1)
+@Database(
+    entities = [PodcastEntity::class, EpisodeEntity::class],
+    version = 2,
+    autoMigrations = [
+        // Version 2 adds the per-podcast error flags.
+        AutoMigration(from = 1, to = 2),
+    ],
+)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun podcastDao(): PodcastDao
