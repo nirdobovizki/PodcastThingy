@@ -24,6 +24,20 @@ abstract class PodcastDao {
     @Query("SELECT feedUrl FROM podcasts")
     abstract fun observeFeedUrls(): Flow<List<String>>
 
+    @Query("SELECT * FROM podcasts WHERE id = :podcastId")
+    abstract fun observePodcast(podcastId: Long): Flow<PodcastEntity?>
+
+    /** Newest first; episodes without a date go last. */
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY publishedAt IS NULL, publishedAt DESC")
+    abstract fun observeEpisodes(podcastId: Long): Flow<List<EpisodeEntity>>
+
+    @Query("UPDATE episodes SET played = :played WHERE id = :episodeId")
+    abstract suspend fun setPlayed(episodeId: Long, played: Boolean)
+
+    // Debug menu only, until downloading arrives in step 6.
+    @Query("UPDATE episodes SET filePath = :filePath WHERE id = :episodeId")
+    abstract suspend fun setFilePath(episodeId: Long, filePath: String?)
+
     /** Its episodes are deleted with it. */
     @Query("DELETE FROM podcasts WHERE id = :podcastId")
     abstract suspend fun deletePodcast(podcastId: Long)

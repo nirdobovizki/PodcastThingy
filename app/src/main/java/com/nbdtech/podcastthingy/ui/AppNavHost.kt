@@ -13,15 +13,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.nbdtech.podcastthingy.BuildConfig
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.ui.common.PlaceholderScreen
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
+import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
+import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
 import com.nbdtech.podcastthingy.ui.opml.OpmlImportDialog
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
 import com.nbdtech.podcastthingy.ui.podcasts.PodcastsScreen
@@ -35,10 +40,14 @@ object Routes {
     const val PLAYER = "player"
     const val PODCASTS = "podcasts"
     const val SEARCH = "search"
-    const val EPISODE_LIST = "episode_list"
+    const val EPISODE_LIST = "episode_list/{$PODCAST_ID_ARGUMENT}"
     const val QUEUE = "queue"
     const val SETTINGS = "settings"
+
+    fun episodeList(podcastId: Long) = "episode_list/$podcastId"
 }
+
+private const val PODCAST_ID_ARGUMENT = "podcastId"
 
 private const val ANY_FILE_TYPE = "*/*"
 
@@ -58,6 +67,7 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
     val scope = rememberCoroutineScope()
     var exportingOpml by remember { mutableStateOf(false) }
     var showingDebugMenu by remember { mutableStateOf(false) }
+    var debuggingEpisode: EpisodeEntity? by remember { mutableStateOf(null) }
     // Any file type, because OPML files are often labeled as plain XML or as unknown binary.
     val pickOpmlFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) opmlImporter.open(uri)
@@ -66,6 +76,8 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
     OpmlImportDialog(opmlImporter)
     if (exportingOpml) OpmlExportDialog(repository, onClose = { exportingOpml = false })
     if (showingDebugMenu) DebugMenuDialog(repository, onClose = { showingDebugMenu = false })
+    val episodeToDebug = debuggingEpisode
+    if (episodeToDebug != null) EpisodeDebugDialog(repository, episodeToDebug, onClose = { debuggingEpisode = null })
 
     NavHost(navController = navController, startDestination = Routes.PLAYER, modifier = modifier) {
         composable(Routes.PLAYER) {
@@ -83,8 +95,7 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
                 onBack = goBack,
                 onDownloadNow = {},
                 onAddPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
-                // The Episode List shows the chosen podcast from step 5.
-                onOpenEpisodeList = { navController.openOverPlayer(Routes.EPISODE_LIST) },
+                onOpenEpisodeList = { podcastId -> navController.openOverPlayer(Routes.episodeList(podcastId)) },
                 // The queue arrives in step 7.
                 onSkipQueued = {},
                 onUnsubscribe = { podcastId -> scope.launch { repository.unsubscribe(podcastId) } },
@@ -93,11 +104,20 @@ fun AppNavHost(repository: PodcastRepository, opmlImporter: OpmlImporter, modifi
         composable(Routes.SEARCH) {
             SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
         }
-        composable(Routes.EPISODE_LIST) {
-            PlaceholderScreen(
-                stringResource(R.string.episode_list),
-                stringResource(R.string.placeholder_episode_list),
-                goBack,
+        composable(
+            Routes.EPISODE_LIST,
+            arguments = listOf(navArgument(PODCAST_ID_ARGUMENT) { type = NavType.LongType }),
+        ) { entry ->
+            val arguments = entry.arguments ?: throw IllegalStateException("Episode List opened without arguments")
+            val podcastId = arguments.getLong(PODCAST_ID_ARGUMENT)
+            val podcast by remember(podcastId) { repository.podcast(podcastId) }.collectAsState(initial = null)
+            val episodes by remember(podcastId) { repository.episodes(podcastId) }.collectAsState(initial = emptyList())
+            EpisodeListScreen(
+                podcast = podcast,
+                episodes = episodes,
+                onBack = goBack,
+                onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
+                onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
             )
         }
         composable(Routes.QUEUE) {

@@ -26,6 +26,21 @@ class PodcastRepository(private val dao: PodcastDao, private val http: OkHttpCli
 
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
 
+    /** Emits null when the podcast doesn't exist, for example after unsubscribing. */
+    fun podcast(podcastId: Long): Flow<PodcastEntity?> = dao.observePodcast(podcastId)
+
+    /** Newest first. */
+    fun episodes(podcastId: Long): Flow<List<EpisodeEntity>> = dao.observeEpisodes(podcastId)
+
+    suspend fun setPlayed(episodeId: Long, played: Boolean) {
+        dao.setPlayed(episodeId, played)
+    }
+
+    /** Debug menu only: makes the episode look downloaded without a real file, until step 6. */
+    suspend fun setFakeDownloaded(episodeId: Long, downloaded: Boolean) {
+        dao.setFilePath(episodeId, if (downloaded) "debug-fake-download" else null)
+    }
+
     /** Removes the podcast and its episodes. */
     suspend fun unsubscribe(podcastId: Long) {
         dao.deletePodcast(podcastId)

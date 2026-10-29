@@ -53,6 +53,13 @@ object AppIcons {
         "M10.3,3.9L2.7,17.1A1.5,1.5 0 0 0 4,19.3h16a1.5,1.5 0 0 0 1.3,-2.2L13.7,3.9a1.5,1.5 0 0 0 -2.6,0z",
     )
 
+    val MarkNotPlayed: ImageVector = strokeIcon(
+        "MarkNotPlayed",
+        1.8f,
+        "M4,12a8,8 0 1 0 2.4,-5.7",
+        "M4,4v4.5h4.5",
+    )
+
     val MoreOptions: ImageVector = fillIcon(
         "MoreOptions",
         "M12,3.2a1.8,1.8 0 1 0 0,3.6a1.8,1.8 0 1 0 0,-3.6z",

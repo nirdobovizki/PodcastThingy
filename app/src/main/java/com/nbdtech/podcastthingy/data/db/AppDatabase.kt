@@ -8,10 +8,12 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [PodcastEntity::class, EpisodeEntity::class],
-    version = 2,
+    version = 3,
     autoMigrations = [
         // Version 2 adds the per-podcast error flags.
         AutoMigration(from = 1, to = 2),
+        // Version 3 adds the episode's downloaded file.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

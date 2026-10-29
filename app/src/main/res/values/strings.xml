@@ -4,7 +4,6 @@
 
     <string name="podcasts">Podcasts</string>
     <string name="search">Find podcasts</string>
-    <string name="episode_list">Episode List</string>
     <string name="queue">Queue</string>
     <string name="settings">Settings</string>
 
@@ -14,7 +13,6 @@
     <string name="queue_with_count">Queue, %1$d episodes</string>
 
     <string name="placeholder_player">Nothing playing yet.\nThe player arrives in step 8.</string>
-    <string name="placeholder_episode_list">Placeholder. The Episode List arrives in step 5.</string>
     <string name="placeholder_queue">Placeholder. The Queue arrives in step 7.</string>
     <string name="placeholder_settings">Placeholder. Settings arrive in step 12.</string>
     <string name="no_subscriptions">No subscriptions yet. Tap + to find a podcast.</string>
@@ -45,7 +43,22 @@
     <string name="retry">Retry</string>
     <string name="download_episode">Download %1$s</string>
 
+    <plurals name="episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="episodes_on_device">%1$d on device</string>
+    <string name="tag_played">Played</string>
+    <string name="tag_on_device">On device</string>
+    <string name="mark_not_played">Mark %1$s as not played</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+
     <string name="debug_menu">Debug menu</string>
+    <string name="debug_mark_played">Mark as played</string>
+    <string name="debug_fake_download">Make it look downloaded</string>
+    <string name="debug_remove_fake_download">Make it look not downloaded</string>
     <string name="debug_add_broken_feed">Add a podcast whose feed fails</string>
     <string name="debug_fail_downloads">Mark every podcast\'s last download as failed</string>
     <string name="debug_clear_errors">Clear all podcast errors</string>

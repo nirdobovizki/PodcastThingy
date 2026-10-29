@@ -10,6 +10,10 @@ val TextSecondary = Color(0xFF9A9AA5)
 val Accent = Color(0xFFFF6B35)
 val Danger = Color(0xFFF06B5F)
 
+// Episode tags: "Played" is neutral, "On device" is tinted with the accent.
+val TagBackground = Color(0xFF24242C)
+val AccentTagBackground = Color(0xFF2A1E18)
+
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)

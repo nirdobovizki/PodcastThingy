@@ -49,4 +49,6 @@ data class EpisodeEntity(
     val durationSeconds: Long?,
     val audioUrl: String,
     val played: Boolean = false,
+    /** The downloaded audio file, or null when the episode isn't on the device. */
+    val filePath: String? = null,
 )
