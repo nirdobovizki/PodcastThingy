@@ -44,9 +44,9 @@ Main screen. Available on both phone and Android Auto, with different control se
 
 **Playback behavior:**
 
-- If an episode was playing when the phone disconnects from Android Auto, playback auto-resumes when reconnected; otherwise the player starts paused.
+- When the phone connects to Android Auto, the Auto-play on Android Auto setting decides what happens: on (the default) always starts playing, off always starts paused. This applies whether or not an episode was playing when the phone last disconnected.
 - Playback pauses automatically on an incoming phone call.
-- No auto-resume-on-connect beyond the above (no voice control, no Assistant integration).
+- No other auto-play behavior (no voice control, no Assistant integration).
 - Volume normalization plays all podcasts at a consistent loudness; controlled by the Normalize volume setting (on by default) (implementation approach TBD — see Open Questions)
 
 **Navigation (phone-only):**
@@ -142,6 +142,7 @@ Contains all configurable values plus OPML import/export.
 | Number of played episodes kept before deletion | 10 |
 | Minimum free storage before deleting old episodes to make room | 5 GB |
 | Normalize volume | On |
+| Auto-play on Android Auto | On |
 
 **Other settings-screen features:**
 
