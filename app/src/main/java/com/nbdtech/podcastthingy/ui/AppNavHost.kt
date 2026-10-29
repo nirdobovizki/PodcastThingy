@@ -222,6 +222,8 @@ fun AppNavHost(
                     episodes = episodes,
                     onBack = goBack,
                     onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
+                    // Same as removing it from the Queue: it's marked as played.
+                    onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
                     onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
                     onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
                 )

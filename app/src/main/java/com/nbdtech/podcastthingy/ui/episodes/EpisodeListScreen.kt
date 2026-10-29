@@ -53,6 +53,7 @@ fun EpisodeListScreen(
     episodes: List<EpisodeEntity>,
     onBack: () -> Unit,
     onMarkNotPlayed: (episodeId: Long) -> Unit,
+    onSkip: (episodeId: Long) -> Unit,
     onDownload: (episodeId: Long) -> Unit,
     onDebugEpisode: ((EpisodeEntity) -> Unit)?,
 ) {
@@ -70,6 +71,7 @@ fun EpisodeListScreen(
                 EpisodeRow(
                     episode = episode,
                     onMarkNotPlayed = { onMarkNotPlayed(episode.id) },
+                    onSkip = { onSkip(episode.id) },
                     onDownload = { onDownload(episode.id) },
                     onLongClick = onDebugEpisode?.let { { it(episode) } },
                 )
@@ -104,6 +106,7 @@ private fun Header(podcast: PodcastEntity, episodes: List<EpisodeEntity>) {
 private fun EpisodeRow(
     episode: EpisodeEntity,
     onMarkNotPlayed: () -> Unit,
+    onSkip: () -> Unit,
     onDownload: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
@@ -148,6 +151,12 @@ private fun EpisodeRow(
                     stringResource(R.string.mark_not_played, episode.title),
                     Modifier.size(22.dp),
                 )
+            }
+        }
+        // Skipping marks it as played, so Mark not played then undoes it.
+        if (!episode.played && onDevice) {
+            IconButton(onClick = onSkip) {
+                Icon(AppIcons.NextEpisode, stringResource(R.string.skip_episode, episode.title), Modifier.size(22.dp))
             }
         }
         if (!onDevice) {

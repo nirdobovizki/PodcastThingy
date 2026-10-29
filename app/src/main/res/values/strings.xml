@@ -68,6 +68,7 @@
     <string name="tag_played">Played</string>
     <string name="tag_on_device">On device</string>
     <string name="mark_not_played">Mark %1$s as not played</string>
+    <string name="skip_episode">Skip %1$s</string>
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d h</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>

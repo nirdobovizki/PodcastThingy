@@ -124,6 +124,7 @@ Opened by tapping a podcast on the Podcasts screen. Shows all episodes of that p
 **Actions:**
 
 - Mark a played episode that is on the device as not played.
+- Skip an unplayed episode that is on the device: it is marked as played and leaves the queue (same as deleting it from the Queue).
 - Download an episode that isn't currently downloaded. Primary use case: downloading older episodes not covered by the automatic nightly download. Episodes not on the device show only the download action, and downloading marks the episode as not played.
 - Manually downloaded episodes are inserted into the queue using the normal automatic ordering rules (see Queue).
 
