@@ -44,6 +44,9 @@ class PlaybackConnection(
     private val mutableState = MutableStateFlow(NOTHING_LOADED)
     val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
 
+    /** The episode being put in the player before it plays, else null. */
+    val loadingEpisodeId: StateFlow<Long?> = queuePlayer.loadingEpisodeId
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var positionJob: Job? = null

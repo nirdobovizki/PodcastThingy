@@ -14,6 +14,7 @@
 
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="loading_episode">Loading</string>
     <string name="open_player">Open the Player</string>
     <string name="previous_episode">Previous episode</string>
     <string name="next_episode">Next episode</string>

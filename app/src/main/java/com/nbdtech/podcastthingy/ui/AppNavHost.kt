@@ -109,6 +109,7 @@ fun AppNavHost(
     val settings by settingsPrefs.settings.collectAsState(initial = AppSettings())
     val playerEpisode by repository.playerEpisode.collectAsState(initial = null)
     val playbackState by playback.state.collectAsState()
+    val loadingEpisodeId by playback.loadingEpisodeId.collectAsState()
     val speed by playbackPrefs.speed.collectAsState(initial = PlaybackRules.NORMAL_SPEED)
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
@@ -243,6 +244,7 @@ fun AppNavHost(
                         queueCount = queue.size,
                         episode = playerEpisode,
                         playback = playbackState,
+                        loadingEpisodeId = loadingEpisodeId,
                         speed = speed,
                         skipBackSeconds = settings.skipBackSeconds,
                         skipForwardSeconds = settings.skipForwardSeconds,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +81,7 @@ fun PlayerScreen(
     queueCount: Int,
     episode: QueueEpisode?,
     playback: PlaybackState,
+    loadingEpisodeId: Long?,
     speed: Float,
     skipBackSeconds: Int,
     skipForwardSeconds: Int,
@@ -167,6 +170,7 @@ fun PlayerScreen(
             PlayerControls(
                 episode,
                 playback,
+                loadingEpisodeId,
                 speed,
                 skipBackSeconds,
                 skipForwardSeconds,
@@ -188,6 +192,7 @@ fun PlayerScreen(
 private fun PlayerControls(
     item: QueueEpisode,
     playback: PlaybackState,
+    loadingEpisodeId: Long?,
     speed: Float,
     skipBackSeconds: Int,
     skipForwardSeconds: Int,
@@ -204,6 +209,7 @@ private fun PlayerControls(
     val episode = item.episode
     val loaded = playback.episodeId == episode.id
     val isPlaying = loaded && playback.isPlaying
+    val loading = loadingEpisodeId == episode.id
     val positionMs = if (loaded) playback.positionMs else episode.positionMs
     val feedDurationMs = (episode.durationSeconds ?: 0) * MILLIS_PER_SECOND
     val durationMs = if (loaded && playback.durationMs > 0) playback.durationMs else feedDurationMs
@@ -238,18 +244,31 @@ private fun PlayerControls(
             SkipButton(AppIcons.SkipBack, skipBackSeconds, stringResource(R.string.skip_back, skipBackSeconds)) {
                 onSeekBack(episode.id)
             }
+            // While the episode loads (estimating its loudness can take seconds), a spinner shows instead of Play.
             IconButton(
                 onClick = { onPlayPause(episode.id) },
+                enabled = !loading,
                 modifier = Modifier
                     .size(68.dp)
                     .background(colors.primary, CircleShape),
             ) {
-                Icon(
-                    if (isPlaying) AppIcons.Pause else AppIcons.Play,
-                    stringResource(if (isPlaying) R.string.pause else R.string.play),
-                    Modifier.size(26.dp),
-                    tint = colors.onPrimary,
-                )
+                if (loading) {
+                    val label = stringResource(R.string.loading_episode)
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .semantics { contentDescription = label },
+                        color = colors.onPrimary,
+                        strokeWidth = 3.dp,
+                    )
+                } else {
+                    Icon(
+                        if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                        stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        Modifier.size(26.dp),
+                        tint = colors.onPrimary,
+                    )
+                }
             }
             SkipButton(
                 AppIcons.SkipForward,

@@ -7,6 +7,9 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +32,11 @@ class QueuePlayer(
     // same episode meanwhile (Play tapped again) would load it again, jumping back to where it started.
     private val loading = Mutex()
 
+    private val mutableLoadingEpisodeId = MutableStateFlow<Long?>(null)
+
+    /** The episode being put in the player, while that takes a moment (estimating its loudness); else null. */
+    val loadingEpisodeId: StateFlow<Long?> = mutableLoadingEpisodeId.asStateFlow()
+
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
         if (load(player, episodeId, recordHistory)) player.play()
@@ -41,8 +49,12 @@ class QueuePlayer(
      */
     suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean = loading.withLock {
         if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
-        val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
-            ?: return false
+        mutableLoadingEpisodeId.value = episodeId
+        val playable = try {
+            prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
+        } finally {
+            mutableLoadingEpisodeId.value = null
+        } ?: return false
         player.setMediaItem(playable.item, playable.positionMs)
         player.prepare()
         return true
