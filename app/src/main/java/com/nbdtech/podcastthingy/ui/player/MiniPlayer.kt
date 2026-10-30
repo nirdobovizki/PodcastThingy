@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,7 @@ import com.nbdtech.podcastthingy.ui.theme.Surface
 fun MiniPlayer(
     item: QueueEpisode,
     playback: PlaybackState,
+    loadingEpisodeId: Long?,
     onOpenPlayer: () -> Unit,
     onPlayPause: (episodeId: Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -43,6 +47,7 @@ fun MiniPlayer(
     val colors = MaterialTheme.colorScheme
     val episode = item.episode
     val isPlaying = playback.episodeId == episode.id && playback.isPlaying
+    val loading = loadingEpisodeId == episode.id
     Column(modifier = modifier.background(Surface)) {
         HorizontalDivider(thickness = 1.dp, color = Divider)
         Row(
@@ -77,18 +82,31 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // While the episode loads (estimating its loudness can take seconds), a spinner shows instead of Play.
             IconButton(
                 onClick = { onPlayPause(episode.id) },
+                enabled = !loading,
                 modifier = Modifier
                     .size(48.dp)
                     .background(colors.primary, CircleShape),
             ) {
-                Icon(
-                    if (isPlaying) AppIcons.Pause else AppIcons.Play,
-                    stringResource(if (isPlaying) R.string.pause else R.string.play),
-                    Modifier.size(17.dp),
-                    tint = colors.onPrimary,
-                )
+                if (loading) {
+                    val label = stringResource(R.string.loading_episode)
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(17.dp)
+                            .semantics { contentDescription = label },
+                        color = colors.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                        stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        Modifier.size(17.dp),
+                        tint = colors.onPrimary,
+                    )
+                }
             }
         }
     }

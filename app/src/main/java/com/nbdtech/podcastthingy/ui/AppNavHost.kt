@@ -210,6 +210,7 @@ fun AppNavHost(
             MiniPlayer(
                 item = episode,
                 playback = playbackState,
+                loadingEpisodeId = loadingEpisodeId,
                 onOpenPlayer = { navController.popBackStack(Routes.PLAYER, inclusive = false) },
                 onPlayPause = playback::playPause,
             )
