@@ -12,12 +12,16 @@ import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.net.HttpsFirstInterceptor
 import com.nbdtech.podcastthingy.data.net.UserAgentInterceptor
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
+import com.nbdtech.podcastthingy.playback.NowPlaying
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import com.nbdtech.podcastthingy.playback.QueuePlayer
+import com.nbdtech.podcastthingy.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -43,6 +47,9 @@ class PodcastThingyApp : Application() {
     val nightlyPrefs: NightlyPrefs by lazy { NightlyPrefs(this) }
 
     val playbackPrefs: PlaybackPrefs by lazy { PlaybackPrefs(this) }
+
+    /** What the playback service is playing, for the home screen widget. */
+    val nowPlaying = NowPlaying()
 
     val repository: PodcastRepository by lazy {
         val http = OkHttpClient.Builder()
@@ -84,5 +91,13 @@ class PodcastThingyApp : Application() {
         super.onCreate()
         // Keeps the nightly download scheduled; after the first night it reschedules itself.
         appScope.launch { downloadScheduler.scheduleNightly(replace = false) }
+        // The home screen widget follows the Player's episode and whether it's playing.
+        appScope.launch {
+            combine(repository.playerEpisode, nowPlaying.state) { episode, playing ->
+                episode to (playing.isPlaying && playing.episodeId == episode?.episode?.id)
+            }
+                .distinctUntilChanged()
+                .collect { (episode, isPlaying) -> WidgetUpdater.update(this@PodcastThingyApp, episode, isPlaying) }
+        }
     }
 }

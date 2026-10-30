@@ -1,0 +1,99 @@
+package com.nbdtech.podcastthingy.widget
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.nbdtech.podcastthingy.PodcastThingyApp
+import com.nbdtech.podcastthingy.playback.PlaybackService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.ExecutionException
+import kotlin.coroutines.resume
+
+// The 4x1 home screen widget. Its buttons act on the Player's episode (the queue's top) through the playback
+// service, with the same rules as the Player's buttons.
+class PlayerWidget : AppWidgetProvider() {
+
+    companion object {
+        const val ACTION_PLAY_PAUSE = "com.nbdtech.podcastthingy.widget.PLAY_PAUSE"
+        const val ACTION_PREVIOUS = "com.nbdtech.podcastthingy.widget.PREVIOUS"
+        const val ACTION_NEXT = "com.nbdtech.podcastthingy.widget.NEXT"
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val app = context.applicationContext as PodcastThingyApp
+        val pending = goAsync()
+        app.appScope.launch {
+            try {
+                val episode = app.repository.playerEpisode.first()
+                val nowPlaying = app.nowPlaying.state.value
+                val isPlaying = nowPlaying.isPlaying && nowPlaying.episodeId == episode?.episode?.id
+                WidgetUpdater.update(app, episode, isPlaying)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != ACTION_PLAY_PAUSE && action != ACTION_PREVIOUS && action != ACTION_NEXT) {
+            super.onReceive(context, intent)
+            return
+        }
+        val app = context.applicationContext as PodcastThingyApp
+        val pending = goAsync()
+        app.appScope.launch {
+            try {
+                perform(app, action)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private suspend fun perform(app: PodcastThingyApp, action: String) {
+        val episodeId = app.repository.playerEpisode.first()?.episode?.id ?: return
+        val controller = connect(app) ?: return
+        try {
+            when (action) {
+                ACTION_PLAY_PAUSE -> {
+                    val loaded = controller.currentMediaItem?.mediaId == episodeId.toString()
+                    if (loaded && controller.isPlaying) {
+                        controller.pause()
+                    } else {
+                        app.queuePlayer.play(controller, episodeId)
+                    }
+                }
+                ACTION_PREVIOUS -> app.queuePlayer.previous(controller, episodeId)
+                ACTION_NEXT -> app.queuePlayer.next(controller, episodeId)
+            }
+        } finally {
+            controller.release()
+        }
+    }
+
+    // A media controller for the playback service, or null when it can't connect.
+    private suspend fun connect(context: Context): MediaController? = suspendCancellableCoroutine { continuation ->
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener(
+            {
+                val controller = try {
+                    future.get()
+                } catch (e: ExecutionException) {
+                    null
+                }
+                continuation.resume(controller)
+            },
+            ContextCompat.getMainExecutor(context),
+        )
+        continuation.invokeOnCancellation { MediaController.releaseFuture(future) }
+    }
+}

@@ -103,6 +103,7 @@ fun AppNavHost(
     playbackPrefs: PlaybackPrefs,
     nightlyPrefs: NightlyPrefs,
     settingsPrefs: SettingsPrefs,
+    openPlayerRequests: Int,
     modifier: Modifier = Modifier,
 ) {
     val settings by settingsPrefs.settings.collectAsState(initial = AppSettings())
@@ -212,6 +213,11 @@ fun AppNavHost(
                 onPlayPause = playback::playPause,
             )
         }
+    }
+
+    // The home screen widget asks for the Player.
+    LaunchedEffect(openPlayerRequests) {
+        if (openPlayerRequests > 0) navController.popBackStack(Routes.PLAYER, inclusive = false)
     }
 
     Column(modifier = modifier) {

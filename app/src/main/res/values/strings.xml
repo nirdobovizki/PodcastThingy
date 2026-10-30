@@ -76,6 +76,8 @@
     <string name="duration_hours">%1$d h</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
 
+    <string name="widget_description">The current episode and its controls</string>
+
     <string name="download_channel">Downloads</string>
     <string name="download_notification_title">Downloading episodes</string>
     <string name="banner_downloading">Downloading %1$d of %2$d · %3$s</string>
@@ -110,6 +112,7 @@
     <string name="debug_low_space_off">Stop pretending free space is low</string>
     <string name="debug_fail_next_feed">Make the next feed update fail</string>
     <string name="debug_fail_next_episode">Make the next episode download fail</string>
+    <string name="debug_add_widget">Add the widget to the home screen</string>
 
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>

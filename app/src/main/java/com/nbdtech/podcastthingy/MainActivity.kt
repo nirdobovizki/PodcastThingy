@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -26,10 +29,18 @@ import com.nbdtech.podcastthingy.ui.theme.PodcastThingyTheme
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** Set by the home screen widget: open the Player, whatever screen the app was on. */
+        const val EXTRA_OPEN_PLAYER = "openPlayer"
+    }
+
     private val app: PodcastThingyApp
         get() = application as PodcastThingyApp
 
     // Asked again at every start while missing; the app works without it, just without notifications.
+    // Counts the requests to open the Player; each new value takes the app back to it.
+    private var openPlayerRequests by mutableIntStateOf(0)
+
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         playbackPrefs = app.playbackPrefs,
                         nightlyPrefs = app.nightlyPrefs,
                         settingsPrefs = app.settingsPrefs,
+                        openPlayerRequests = openPlayerRequests,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                     )
                 }
@@ -76,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) openPlayerRequests++
         openFileFrom(intent)
     }
 

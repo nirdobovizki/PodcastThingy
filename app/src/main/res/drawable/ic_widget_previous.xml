@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's previous episode button (the Player's icon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,5h2.6v14h-2.6z"
+        android:fillColor="#FFF5F5F2" />
+    <path
+        android:pathData="M20,5v14L8,12z"
+        android:fillColor="#FFF5F5F2" />
+</vector>

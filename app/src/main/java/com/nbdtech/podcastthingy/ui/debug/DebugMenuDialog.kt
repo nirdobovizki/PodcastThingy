@@ -1,5 +1,7 @@
 package com.nbdtech.podcastthingy.ui.debug
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -7,17 +9,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.download.DebugOverrides
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import com.nbdtech.podcastthingy.widget.PlayerWidget
 import kotlinx.coroutines.launch
 
-// Debug builds only: forces conditions that are hard to reach by hand. Removed after step 15.
+// Debug builds only: forces conditions that are hard to reach by hand. Kept past step 15 for testing.
 @Composable
 fun DebugMenuDialog(repository: PodcastRepository, downloadScheduler: DownloadScheduler, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val run = { action: suspend () -> Unit ->
         scope.launch {
             action()
@@ -44,6 +49,13 @@ fun DebugMenuDialog(repository: PodcastRepository, downloadScheduler: DownloadSc
                 DebugAction(stringResource(R.string.debug_fail_next_feed)) { run { DebugOverrides.failNextFeed = true } }
                 DebugAction(stringResource(R.string.debug_fail_next_episode)) {
                     run { DebugOverrides.failNextEpisode = true }
+                }
+                // The launcher asks the user to confirm.
+                DebugAction(stringResource(R.string.debug_add_widget)) {
+                    run {
+                        AppWidgetManager.getInstance(context)
+                            .requestPinAppWidget(ComponentName(context, PlayerWidget::class.java), null, null)
+                    }
                 }
             }
         },

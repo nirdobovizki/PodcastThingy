@@ -62,10 +62,12 @@ class PlaybackService : MediaSessionService() {
         }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                publishNowPlaying(player)
                 updateGain(mediaItem)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                publishNowPlaying(player)
                 savePosition(player)
                 if (isPlaying) startSavingPosition(player) else savePositionJob?.cancel()
             }
@@ -109,8 +111,14 @@ class PlaybackService : MediaSessionService() {
             session.release()
         }
         session = null
+        (application as PodcastThingyApp).nowPlaying.update(NowPlayingState(episodeId = null, isPlaying = false))
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun publishNowPlaying(player: Player) {
+        val app = application as PodcastThingyApp
+        app.nowPlaying.update(NowPlayingState(player.currentMediaItem?.mediaId?.toLongOrNull(), player.isPlaying))
     }
 
     // The episode's measured loudness comes with it from QueuePlayer.
