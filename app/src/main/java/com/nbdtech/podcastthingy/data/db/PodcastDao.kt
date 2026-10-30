@@ -62,6 +62,10 @@ abstract class PodcastDao {
     @Query("UPDATE episodes SET positionMs = :positionMs WHERE id = :episodeId")
     abstract suspend fun savePosition(episodeId: Long, positionMs: Long)
 
+    /** Like [savePosition], but a played episode keeps the start position finishing it gave it. */
+    @Query("UPDATE episodes SET positionMs = :positionMs WHERE id = :episodeId AND played = 0")
+    abstract suspend fun savePositionUnlessPlayed(episodeId: Long, positionMs: Long)
+
     @Query("SELECT id FROM episodes WHERE filePath IS NOT NULL")
     abstract suspend fun downloadedEpisodeIds(): List<Long>
 

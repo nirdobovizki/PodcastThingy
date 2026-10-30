@@ -103,9 +103,12 @@ class PodcastRepository(
     /** One episode with its podcast's title and cover, or null when it doesn't exist. */
     suspend fun episodeWithPodcast(episodeId: Long): QueueEpisode? = dao.episodeWithPodcast(episodeId)
 
-    /** Where playback of the episode stopped; it resumes there. */
+    /**
+     * Where playback of the episode stopped; it resumes there. Not saved for an episode already finished: it's still
+     * in the player, pausing, while the next one gets ready.
+     */
     suspend fun savePosition(episodeId: Long, positionMs: Long) {
-        dao.savePosition(episodeId, positionMs)
+        dao.savePositionUnlessPlayed(episodeId, positionMs)
     }
 
     /** Next: [currentEpisodeId] stays queued but is pushed down. Returns the episode to play, or null for none. */
@@ -124,7 +127,7 @@ class PodcastRepository(
 
     /**
      * The episode finished, or the user isn't interested: it's marked played and leaves the queue. Returns the
-     * episode to play next, or null when the queue is empty.
+     * episode to play next, already made the current episode, or null when the queue is empty.
      */
     suspend fun finishEpisode(episodeId: Long): Long? {
         // The next episode is chosen while the finished one is still queued, so spacing counts it.
@@ -133,6 +136,8 @@ class PodcastRepository(
         val settings = settingsPrefs.settings.first()
         val nextEpisodeId =
             QueueNavigation.afterFinishing(items, episodeId, skipped, settings.queueSpacing, settings.skipPushDown)
+        // Made current before the finished episode leaves the queue, so the queue never shows another one on top.
+        if (nextEpisodeId != null) playbackPrefs.setCurrentEpisodeId(nextEpisodeId)
         dao.setPlayed(episodeId, true, System.currentTimeMillis())
         // Previous starts it again from the beginning.
         dao.savePosition(episodeId, 0)

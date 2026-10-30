@@ -39,7 +39,8 @@ class QueuePlayer(
 
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
-        if (load(player, episodeId, recordHistory)) player.play()
+        // Not when another episode was chosen while this one was getting ready.
+        if (load(player, episodeId, recordHistory) && prefs.currentEpisodeId.first() == episodeId) player.play()
     }
 
     /**
@@ -47,17 +48,26 @@ class QueuePlayer(
      * replaces goes into the history Previous uses, unless [recordHistory] is false. Returns false when the episode
      * can't be played (it doesn't exist or isn't downloaded).
      */
-    suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean = loading.withLock {
+    suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
         if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
+        // The episode being replaced stops at once; the new one gets ready in silence, with the spinner showing, even
+        // while it waits for an earlier one to finish loading.
+        player.pause()
         mutableLoadingEpisodeId.value = episodeId
-        val playable = try {
-            prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
+        try {
+            return loading.withLock {
+                // Loaded by an earlier request meanwhile.
+                if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
+                val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
+                    ?: return false
+                player.setMediaItem(playable.item, playable.positionMs)
+                player.prepare()
+                true
+            }
         } finally {
-            mutableLoadingEpisodeId.value = null
-        } ?: return false
-        player.setMediaItem(playable.item, playable.positionMs)
-        player.prepare()
-        return true
+            // A newer request keeps its spinner.
+            mutableLoadingEpisodeId.compareAndSet(episodeId, null)
+        }
     }
 
     /**
@@ -68,12 +78,14 @@ class QueuePlayer(
      */
     suspend fun prepare(currentEpisodeId: Long?, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
         val episode = repository.episodeWithPodcast(episodeId) ?: return null
-        // Not measured yet: a quick estimate from its start, so it doesn't play at its own level.
-        val loudness = episode.episode.loudnessLufs ?: repository.estimateLoudness(episode.episode)
-        val item = mediaItem(episode, loudness) ?: return null
+        if (episode.episode.filePath == null) return null
+        // Made the current episode first, so the Player shows it while its loudness is measured.
         val replaced = currentEpisodeId ?: prefs.currentEpisodeId.first()
         if (recordHistory && replaced != null && replaced != episodeId) repository.addToHistory(replaced)
         prefs.setCurrentEpisodeId(episodeId)
+        // Not measured yet: measured now, from its start, so it doesn't play at its own level.
+        val loudness = episode.episode.loudnessLufs ?: repository.estimateLoudness(episode.episode)
+        val item = mediaItem(episode, loudness) ?: return null
         return PlayableEpisode(item, episode.episode.positionMs)
     }
 
@@ -85,12 +97,13 @@ class QueuePlayer(
 
     /** The episode finished, or not interested: it's marked played and the next one plays. */
     suspend fun finish(player: Player, episodeId: Long) {
+        // The next episode is already the current one, so the Player goes straight to it.
         val nextEpisodeId = repository.finishEpisode(episodeId)
+        repository.addToHistory(episodeId)
         if (nextEpisodeId != null) {
-            play(player, nextEpisodeId)
+            play(player, nextEpisodeId, recordHistory = false)
         } else {
             // The queue is empty.
-            repository.addToHistory(episodeId)
             player.stop()
             player.clearMediaItems()
         }
