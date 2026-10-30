@@ -451,8 +451,8 @@ private fun PlayerTopBar(
 ) {
     val iconColor = MaterialTheme.colorScheme.onBackground
     // TEMP: 40 dp bar, and icon sizes that make each drawn shape (with its stroke) 24.5 dp tall, like the queue icon.
-    // Tap areas: podcasts and settings reach the screen edges; download, queue and settings are spaced 1.5 times
-    // further apart than before (settings didn't move) and their tap areas meet halfway between the drawn shapes;
+    // Tap areas: podcasts and settings reach the screen edges; download, queue and settings are spaced 3 times as
+    // far apart as originally (settings didn't move) and their tap areas meet halfway between the drawn shapes;
     // download's reaches 10 dp further left and podcasts' 10 dp further right. Widths and icon centers are in dp
     // from each tap area's left edge.
     Row(
@@ -465,18 +465,18 @@ private fun PlayerTopBar(
             Icon(AppIcons.Podcasts, stringResource(R.string.podcasts), Modifier.size(31.3.dp))
         }
         Spacer(Modifier.weight(1f))
-        TempBarButton(width = 50.1.dp, iconCenter = 30.05.dp, onClick = onDownloadNow) {
+        TempBarButton(width = 67.8.dp, iconCenter = 38.9.dp, onClick = onDownloadNow) {
             Icon(AppIcons.DownloadNow, stringResource(R.string.download_now), Modifier.size(33.8.dp))
         }
         val queueLabel = stringResource(R.string.queue_with_count, queueCount)
-        TempBarButton(width = 50.9.dp, iconCenter = 25.85.dp, onClick = onOpenQueue) {
+        TempBarButton(width = 67.8.dp, iconCenter = 34.7.dp, onClick = onOpenQueue) {
             QueueCountIcon(
                 count = queueCount,
                 color = iconColor,
                 modifier = Modifier.clearAndSetSemantics { contentDescription = queueLabel },
             )
         }
-        TempBarButton(width = 52.3.dp, iconCenter = 20.3.dp, onClick = onOpenSettings) {
+        TempBarButton(width = 60.35.dp, iconCenter = 28.35.dp, onClick = onOpenSettings) {
             Icon(AppIcons.Settings, stringResource(R.string.settings), Modifier.size(27.6.dp))
         }
     }
