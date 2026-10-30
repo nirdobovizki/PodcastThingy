@@ -20,11 +20,12 @@ object EpisodeLoudness {
     private const val BYTES_PER_FLOAT_SAMPLE = 4
 
     /**
-     * The file's integrated loudness in LUFS, or null when it has no sound to measure (silence, or too short).
-     * Throws IOException, or the decoder's IllegalStateException or IllegalArgumentException, when the file can't
-     * be decoded. Blocks while decoding; call it off the main thread.
+     * The file's integrated loudness in LUFS, or null when it has no sound to measure (silence, or too short). With
+     * [maxSeconds], only that much from the start is measured, for a quick estimate. Throws IOException, or the
+     * decoder's IllegalStateException or IllegalArgumentException, when the file can't be decoded. Blocks while
+     * decoding; call it off the main thread.
      */
-    suspend fun measure(file: File): Double? {
+    suspend fun measure(file: File, maxSeconds: Double? = null): Double? {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.path)
@@ -38,7 +39,7 @@ object EpisodeLoudness {
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                return decode(extractor, codec)
+                return decode(extractor, codec, maxSeconds)
             } finally {
                 codec.release()
             }
@@ -47,7 +48,7 @@ object EpisodeLoudness {
         }
     }
 
-    private suspend fun decode(extractor: MediaExtractor, codec: MediaCodec): Double? {
+    private suspend fun decode(extractor: MediaExtractor, codec: MediaCodec, maxSeconds: Double?): Double? {
         val info = MediaCodec.BufferInfo()
         var output: OutputFormat? = null
         var meter: LoudnessMeter? = null
@@ -99,7 +100,8 @@ object EpisodeLoudness {
                     }
                     currentMeter.add(samples, count)
                     codec.releaseOutputBuffer(outputIndex, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                    val enough = maxSeconds != null && currentMeter.seconds >= maxSeconds
+                    if (enough || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                         return currentMeter.integratedLoudness()
                     }
                 }

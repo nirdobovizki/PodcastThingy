@@ -56,6 +56,9 @@ class PodcastRepository(
         const val BYTES_PER_GIGABYTE = 1024L * 1024 * 1024
         const val PODCAST_COVER_PREFIX = "podcast-"
         const val EPISODE_COVER_PREFIX = "episode-"
+
+        // How much of an unmeasured episode the quick estimate measures: about a second on a phone.
+        const val LOUDNESS_ESTIMATE_SECONDS = 180.0
     }
 
     /** Subscribed podcasts only. */
@@ -464,6 +467,26 @@ class PodcastRepository(
                 }
             }
             if (loudness != null) dao.setLoudness(episode.id, loudness) else dao.setLoudnessFailed(episode.id)
+        }
+    }
+
+    /**
+     * A quick loudness estimate from the start of an episode not measured yet, for playing it before the full
+     * measurement is done. Null when it can't be estimated; the episode then plays as it is.
+     */
+    suspend fun estimateLoudness(episode: EpisodeEntity): Double? {
+        val filePath = episode.filePath ?: return null
+        if (episode.loudnessFailed) return null
+        return try {
+            withContext(Dispatchers.Default) { EpisodeLoudness.measure(File(filePath), LOUDNESS_ESTIMATE_SECONDS) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            null
+        } catch (e: IllegalStateException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
         }
     }
 

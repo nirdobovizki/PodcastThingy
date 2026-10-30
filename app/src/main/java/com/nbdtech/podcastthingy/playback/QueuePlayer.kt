@@ -30,7 +30,9 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
     suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
         if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
         val episode = repository.episodeWithPodcast(episodeId) ?: return false
-        val item = mediaItem(episode) ?: return false
+        // Not measured yet: a quick estimate from its start, so it doesn't play at its own level.
+        val loudness = episode.episode.loudnessLufs ?: repository.estimateLoudness(episode.episode)
+        val item = mediaItem(episode, loudness) ?: return false
         val replaced = player.currentMediaItem?.mediaId?.toLongOrNull() ?: prefs.currentEpisodeId.first()
         if (recordHistory && replaced != null && replaced != episodeId) repository.addToHistory(replaced)
         player.setMediaItem(item, episode.episode.positionMs)
@@ -64,12 +66,12 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
         play(player, previousEpisodeId, recordHistory = false)
     }
 
-    private fun mediaItem(item: QueueEpisode): MediaItem? {
+    private fun mediaItem(item: QueueEpisode, loudnessLufs: Double?): MediaItem? {
         val episode = item.episode
         val filePath = episode.filePath ?: return null
         // The playback service sets the volume from it, for Normalize volume.
         val extras = Bundle()
-        episode.loudnessLufs?.let { extras.putDouble(Normalization.LOUDNESS_EXTRA, it) }
+        loudnessLufs?.let { extras.putDouble(Normalization.LOUDNESS_EXTRA, it) }
         val metadata = MediaMetadata.Builder()
             .setTitle(episode.title)
             .setArtist(item.podcastTitle)

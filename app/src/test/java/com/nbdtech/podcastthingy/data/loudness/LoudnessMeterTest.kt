@@ -78,6 +78,14 @@ class LoudnessMeterTest {
     }
 
     @Test
+    fun countsTheSecondsMeasured() {
+        val meter = LoudnessMeter(44_100, 2)
+        val samples = sine(44_100, 2, 2.5, 0.1)
+        meter.add(samples, samples.size)
+        assertEquals(2.5, meter.seconds, 0.001)
+    }
+
+    @Test
     fun samplesAddedInPiecesMeasureTheSameAsAllAtOnce() {
         val samples = sine(48_000, 2, 5.0, 0.1)
         val meter = LoudnessMeter(48_000, 2)

@@ -13,7 +13,7 @@ import kotlin.math.tan
  * Every channel counts the same. Mono counts twice, as it plays on both speakers, so a mono episode and a stereo
  * one of the same level measure the same.
  */
-class LoudnessMeter(sampleRate: Int, private val channelCount: Int) {
+class LoudnessMeter(private val sampleRate: Int, private val channelCount: Int) {
 
     private companion object {
         const val SUBBLOCKS_PER_BLOCK = 4
@@ -45,6 +45,11 @@ class LoudnessMeter(sampleRate: Int, private val channelCount: Int) {
     private var subblockSum = 0.0
     private var subblockPowers = DoubleArray(INITIAL_SUBBLOCKS)
     private var subblockCount = 0
+    private var frameCount = 0L
+
+    /** How much sound has been added so far. */
+    val seconds: Double
+        get() = frameCount.toDouble() / sampleRate
 
     init {
         val shelfK = tan(PI * SHELF_FREQUENCY / sampleRate)
@@ -79,6 +84,7 @@ class LoudnessMeter(sampleRate: Int, private val channelCount: Int) {
                 subblockSum += filtered * filtered * channelWeight
             }
             index += channelCount
+            frameCount++
             subblockFrames++
             if (subblockFrames == framesPerSubblock) {
                 if (subblockCount == subblockPowers.size) subblockPowers = subblockPowers.copyOf(subblockCount * 2)
