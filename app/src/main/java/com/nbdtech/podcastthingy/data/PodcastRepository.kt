@@ -62,7 +62,7 @@ class PodcastRepository(
         const val PODCAST_COVER_PREFIX = "podcast-"
         const val EPISODE_COVER_PREFIX = "episode-"
 
-        // How much of an unmeasured episode the quick estimate measures: about a second on a phone.
+        // How much of an episode its loudness is measured from: a few seconds of decoding on a phone.
         const val LOUDNESS_ESTIMATE_SECONDS = 180.0
     }
 
@@ -497,53 +497,60 @@ class PodcastRepository(
     /**
      * Measures the loudness of every downloaded episode not measured yet, one at a time, for Normalize volume.
      * Episodes downloaded meanwhile are measured too. A file that can't be measured (unreadable, not audio, or
-     * silent) is marked and skipped after. When the platform decoder fails, which can be temporary, measuring stops
-     * and the episode is tried again next time.
+     * silent) is marked and skipped after. When the platform decoder fails, which can be temporary, the episode is
+     * skipped for now and tried again next time, without holding up the others.
      */
     suspend fun measureLoudness() {
+        val decoderFailedIds = mutableListOf<Long>()
         while (true) {
-            val episode = dao.nextUnmeasuredEpisode() ?: return
-            val filePath = episode.filePath
-            val loudness = if (filePath == null) {
-                null
-            } else {
-                try {
-                    withContext(Dispatchers.Default) { EpisodeLoudness.measure(File(filePath)) }
-                } catch (e: CancellationException) {
-                    // CancellationException is an IllegalStateException; it mustn't count as a decoder failure.
-                    throw e
-                } catch (e: IOException) {
-                    null
-                } catch (e: IllegalStateException) {
-                    // The platform decoder failed; stop, and try this episode again next time.
-                    return
-                } catch (e: IllegalArgumentException) {
-                    // No decoder for this kind of audio.
-                    null
-                }
+            val episode = dao.nextUnmeasuredEpisode(decoderFailedIds) ?: return
+            try {
+                measureAndSaveLoudness(episode)
+            } catch (e: CancellationException) {
+                // CancellationException is an IllegalStateException; it mustn't count as a decoder failure.
+                throw e
+            } catch (e: IllegalStateException) {
+                // The platform decoder failed; go on with the others, and try this episode again next time.
+                decoderFailedIds.add(episode.id)
             }
-            if (loudness != null) dao.setLoudness(episode.id, loudness) else dao.setLoudnessFailed(episode.id)
         }
     }
 
     /**
-     * A quick loudness estimate from the start of an episode not measured yet, for playing it before the full
-     * measurement is done. Null when it can't be estimated; the episode then plays as it is.
+     * The loudness of an episode not measured yet, measured and saved now, for playing it. Null when it can't be
+     * measured; the episode then plays as it is.
      */
     suspend fun estimateLoudness(episode: EpisodeEntity): Double? {
-        val filePath = episode.filePath ?: return null
         if (episode.loudnessFailed) return null
         return try {
-            withContext(Dispatchers.Default) { EpisodeLoudness.measure(File(filePath), LOUDNESS_ESTIMATE_SECONDS) }
+            measureAndSaveLoudness(episode)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: IOException) {
-            null
         } catch (e: IllegalStateException) {
-            null
-        } catch (e: IllegalArgumentException) {
+            // The platform decoder failed; it's tried again next time.
             null
         }
+    }
+
+    // An episode's loudness is measured from its start only (LOUDNESS_ESTIMATE_SECONDS), which is close enough and
+    // takes seconds instead of minutes, then saved. A file that can't be measured is marked so it isn't tried again;
+    // the decoder's IllegalStateException, which can be temporary, is thrown.
+    private suspend fun measureAndSaveLoudness(episode: EpisodeEntity): Double? {
+        val filePath = episode.filePath
+        val loudness = if (filePath == null) {
+            null
+        } else {
+            try {
+                withContext(Dispatchers.Default) { EpisodeLoudness.measure(File(filePath), LOUDNESS_ESTIMATE_SECONDS) }
+            } catch (e: IOException) {
+                null
+            } catch (e: IllegalArgumentException) {
+                // No decoder for this kind of audio.
+                null
+            }
+        }
+        if (loudness != null) dao.setLoudness(episode.id, loudness) else dao.setLoudnessFailed(episode.id)
+        return loudness
     }
 
     /** Below the minimum free space, new episodes aren't downloaded. */

@@ -161,12 +161,15 @@ abstract class PodcastDao {
     )
     abstract suspend fun setDownloaded(episodeId: Long, filePath: String)
 
-    /** The next downloaded episode whose loudness isn't measured yet; ones still to be played first, newest first. */
+    /**
+     * The next downloaded episode whose loudness isn't measured yet, other than [skippedIds]; ones still to be played
+     * first, newest first.
+     */
     @Query(
         """SELECT * FROM episodes WHERE filePath IS NOT NULL AND loudnessLufs IS NULL AND loudnessFailed = 0
-           ORDER BY played, publishedAt DESC LIMIT 1""",
+           AND id NOT IN (:skippedIds) ORDER BY played, publishedAt DESC LIMIT 1""",
     )
-    abstract suspend fun nextUnmeasuredEpisode(): EpisodeEntity?
+    abstract suspend fun nextUnmeasuredEpisode(skippedIds: List<Long>): EpisodeEntity?
 
     @Query("UPDATE episodes SET loudnessLufs = :loudnessLufs WHERE id = :episodeId")
     abstract suspend fun setLoudness(episodeId: Long, loudnessLufs: Double)

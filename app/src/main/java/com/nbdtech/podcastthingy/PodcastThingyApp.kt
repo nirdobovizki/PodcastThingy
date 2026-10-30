@@ -92,6 +92,9 @@ class PodcastThingyApp : Application() {
         super.onCreate()
         // Keeps the nightly download scheduled; after the first night it reschedules itself.
         appScope.launch { downloadScheduler.scheduleNightly(replace = false) }
+        // Episodes not measured yet (downloaded before measuring existed, or left when a run stopped) don't wait for
+        // the next download run.
+        appScope.launch { downloadScheduler.measureLoudness() }
         // The home screen widget follows the Player's episode and whether it's playing.
         appScope.launch {
             combine(repository.playerEpisode, nowPlaying.state) { episode, playing ->
