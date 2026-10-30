@@ -14,9 +14,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- usesCleartextTraffic: many feeds and episode files are still on http:// URLs. They're tried over https
-         first (HttpsFirstInterceptor) and only fetched over plain http when that fails. -->
+         first (HttpsFirstInterceptor) and only fetched over plain http when that fails.
+         MissingIntentFilterForMediaSearch: voice search in Android Auto is out of scope (spec: no voice control). -->
     <application
         android:name=".PodcastThingyApp"
+        tools:ignore="MissingIntentFilterForMediaSearch"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
@@ -62,8 +64,11 @@
             android:name=".playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
+            <!-- Android Auto finds the app as a media browser service. -->
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
@@ -72,6 +77,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+
+        <!-- Declares the app to Android Auto as a media app. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
 
         <!-- The 4x1 home screen widget. -->
         <receiver

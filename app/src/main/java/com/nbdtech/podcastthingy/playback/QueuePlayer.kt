@@ -1,6 +1,5 @@
 package com.nbdtech.podcastthingy.playback
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -11,11 +10,18 @@ import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import kotlinx.coroutines.flow.first
 import java.io.File
 
+/** An episode ready for the player: its media item and where to start. */
+data class PlayableEpisode(val item: MediaItem, val positionMs: Long)
+
 /**
  * Plays episodes on a [Player] following the queue rules. Used by the UI (through a media controller) and by the
- * playback service itself (when an episode finishes in the background).
+ * playback service itself (when an episode finishes in the background, and for the car).
  */
-class QueuePlayer(private val repository: PodcastRepository, private val prefs: PlaybackPrefs) {
+class QueuePlayer(
+    private val repository: PodcastRepository,
+    private val prefs: PlaybackPrefs,
+    private val coverUris: CoverUris,
+) {
 
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
@@ -29,16 +35,28 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
      */
     suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
         if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
-        val episode = repository.episodeWithPodcast(episodeId) ?: return false
+        val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
+            ?: return false
+        player.setMediaItem(playable.item, playable.positionMs)
+        player.prepare()
+        return true
+    }
+
+    /**
+     * The episode as a media item at its saved position, made the current episode, for when Media3 puts it in the
+     * player itself (the car choosing an episode, or resuming playback). [currentEpisodeId] is the episode it
+     * replaces, which goes into the history Previous uses unless [recordHistory] is false. Null when the episode
+     * can't be played.
+     */
+    suspend fun prepare(currentEpisodeId: Long?, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
+        val episode = repository.episodeWithPodcast(episodeId) ?: return null
         // Not measured yet: a quick estimate from its start, so it doesn't play at its own level.
         val loudness = episode.episode.loudnessLufs ?: repository.estimateLoudness(episode.episode)
-        val item = mediaItem(episode, loudness) ?: return false
-        val replaced = player.currentMediaItem?.mediaId?.toLongOrNull() ?: prefs.currentEpisodeId.first()
+        val item = mediaItem(episode, loudness) ?: return null
+        val replaced = currentEpisodeId ?: prefs.currentEpisodeId.first()
         if (recordHistory && replaced != null && replaced != episodeId) repository.addToHistory(replaced)
-        player.setMediaItem(item, episode.episode.positionMs)
-        player.prepare()
         prefs.setCurrentEpisodeId(episodeId)
-        return true
+        return PlayableEpisode(item, episode.episode.positionMs)
     }
 
     /** Next: the current episode stays queued, pushed down, and the next one plays. */
@@ -75,7 +93,7 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
         val metadata = MediaMetadata.Builder()
             .setTitle(episode.title)
             .setArtist(item.podcastTitle)
-            .setArtworkUri(coverUri(item))
+            .setArtworkUri(coverUris.of(item))
             .setExtras(extras)
             .build()
         return MediaItem.Builder()
@@ -83,12 +101,5 @@ class QueuePlayer(private val repository: PodcastRepository, private val prefs: 
             .setUri(File(filePath).toUri())
             .setMediaMetadata(metadata)
             .build()
-    }
-
-    // The episode's saved cover, else the podcast's saved cover, else the podcast's cover online.
-    private fun coverUri(item: QueueEpisode): Uri? {
-        val savedCover = item.episode.coverPath ?: item.podcastCoverPath
-        if (savedCover != null) return File(savedCover).toUri()
-        return item.podcastArtworkUrl?.toUri()
     }
 }

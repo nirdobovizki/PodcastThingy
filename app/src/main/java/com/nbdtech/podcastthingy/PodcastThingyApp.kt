@@ -12,6 +12,7 @@ import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.net.HttpsFirstInterceptor
 import com.nbdtech.podcastthingy.data.net.UserAgentInterceptor
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
+import com.nbdtech.podcastthingy.playback.CoverUris
 import com.nbdtech.podcastthingy.playback.NowPlaying
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
@@ -83,7 +84,7 @@ class PodcastThingyApp : Application() {
     }
 
     /** Plays episodes following the queue rules; shared by the UI and the playback service. */
-    val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs) }
+    val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs, CoverUris(this)) }
 
     val playback: PlaybackConnection by lazy { PlaybackConnection(this, queuePlayer, playbackPrefs, appScope) }
 

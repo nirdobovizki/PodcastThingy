@@ -1,0 +1,175 @@
+package com.nbdtech.podcastthingy.playback
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import androidx.media3.session.SessionError
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * What the car browses and plays (spec: Queue, Android Auto): a single Queue list, in playback order, read-only.
+ * Choosing an episode plays it with the Player's rules; resuming playback (the car connecting, a headset's play
+ * button) plays the Player's episode.
+ */
+@OptIn(UnstableApi::class)
+class CarLibrary(
+    private val context: Context,
+    private val player: Player,
+    private val queuePlayer: QueuePlayer,
+    private val repository: PodcastRepository,
+    private val coverUris: CoverUris,
+    private val scope: CoroutineScope,
+) : MediaLibrarySession.Callback {
+
+    companion object {
+        const val ROOT_ID = "root"
+        const val QUEUE_ID = "queue"
+    }
+
+    override fun onGetLibraryRoot(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(rootItem(), params))
+
+    override fun onGetChildren(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+        page: Int,
+        pageSize: Int,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        when (parentId) {
+            ROOT_ID -> LibraryResult.ofItemList(listOf(queueFolder()), params)
+            QUEUE_ID -> {
+                val items = repository.queue.first().map { episodeItem(it, browser.packageName) }
+                LibraryResult.ofItemList(items, params)
+            }
+            else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+    }
+
+    override fun onGetItem(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        mediaId: String,
+    ): ListenableFuture<LibraryResult<MediaItem>> = future {
+        val episodeId = mediaId.toLongOrNull()
+        val episode = episodeId?.let { id -> repository.queue.first().firstOrNull { it.episode.id == id } }
+        when {
+            mediaId == ROOT_ID -> LibraryResult.ofItem(rootItem(), null)
+            mediaId == QUEUE_ID -> LibraryResult.ofItem(queueFolder(), null)
+            episode != null -> LibraryResult.ofItem(episodeItem(episode, browser.packageName), null)
+            else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+    }
+
+    /**
+     * The phone's own player sets complete media items, which pass through. The car sends only the chosen
+     * episode's id: it plays like choosing it on the phone.
+     */
+    override fun onSetMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: MutableList<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<MediaItemsWithStartPosition> {
+        if (mediaItems.all { it.localConfiguration != null }) {
+            return Futures.immediateFuture(MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs))
+        }
+        val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
+        val episodeId = chosen?.mediaId?.toLongOrNull()
+            ?: return Futures.immediateFailedFuture(UnsupportedOperationException("No episode to play"))
+        return future {
+            val currentEpisodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
+            playable(queuePlayer.prepare(currentEpisodeId, episodeId, recordHistory = true), controller.packageName)
+        }
+    }
+
+    /** The car or a headset asks to play with nothing loaded: the Player's episode, where it stopped. */
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaItemsWithStartPosition> = future {
+        val episodeId = repository.playerEpisode.first()?.episode?.id
+            ?: throw UnsupportedOperationException("Nothing to play")
+        playable(queuePlayer.prepare(null, episodeId, recordHistory = false), controller.packageName)
+    }
+
+    private fun playable(playable: PlayableEpisode?, packageName: String): MediaItemsWithStartPosition {
+        if (playable == null) throw UnsupportedOperationException("The episode can't be played")
+        coverUris.grantTo(packageName, playable.item.mediaMetadata.artworkUri)
+        return MediaItemsWithStartPosition(listOf(playable.item), 0, playable.positionMs)
+    }
+
+    private fun rootItem(): MediaItem = folder(ROOT_ID, context.getString(R.string.app_name))
+
+    private fun queueFolder(): MediaItem = folder(QUEUE_ID, context.getString(R.string.queue))
+
+    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                .build(),
+        )
+        .build()
+
+    // A queue row in the car: cover, episode and podcast.
+    private fun episodeItem(item: QueueEpisode, packageName: String): MediaItem {
+        val cover = coverUris.of(item)
+        coverUris.grantTo(packageName, cover)
+        return MediaItem.Builder()
+            .setMediaId(item.episode.id.toString())
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(item.episode.title)
+                    .setArtist(item.podcastTitle)
+                    .setArtworkUri(cover)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+                    .build(),
+            )
+            .build()
+    }
+
+    // Runs [block] in the service's scope and hands Media3 its result, or its failure.
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val result = SettableFuture.create<T>()
+        scope.launch {
+            try {
+                result.set(block())
+            } catch (e: CancellationException) {
+                result.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                result.setException(e)
+            }
+        }
+        return result
+    }
+}
