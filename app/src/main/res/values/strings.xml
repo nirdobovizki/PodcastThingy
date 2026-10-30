@@ -149,6 +149,25 @@
     <string name="settings_restore_backup">Restore from backup</string>
     <string name="settings_restore_backup_hint">Episodes are re-downloaded after restore</string>
     <string name="settings_range">From %1$d to %2$d</string>
+    <string name="backup_share_subject">Podcast Thingy backup</string>
+    <string name="backup_unreadable">Couldn\'t read this file. Make sure it\'s a Podcast Thingy backup.</string>
+    <string name="backup_confirm_title">Restore backup?</string>
+    <string name="backup_confirm_settings">Your settings will be replaced by the backup\'s.</string>
+    <plurals name="backup_confirm_podcasts">
+        <item quantity="one">%1$d podcast will be subscribed.</item>
+        <item quantity="other">%1$d podcasts will be subscribed.</item>
+    </plurals>
+    <plurals name="backup_confirm_episodes">
+        <item quantity="one">%1$d episode that was on the device will download again.</item>
+        <item quantity="other">%1$d episodes that were on the device will download again.</item>
+    </plurals>
+    <string name="backup_restore_button">Restore</string>
+    <string name="backup_running_title">Restoring backup</string>
+    <string name="backup_finished_title">Restore finished</string>
+    <plurals name="backup_finished_restored">
+        <item quantity="one">%1$d podcast restored. Its episodes download in the background.</item>
+        <item quantity="other">%1$d podcasts restored. Their episodes download in the background.</item>
+    </plurals>
     <string name="opml_export_subject">Podcast Thingy subscriptions</string>
     <string name="opml_export_choice">Save the subscriptions to a file in Downloads, or share them?</string>
     <string name="opml_export_save">Save to file</string>

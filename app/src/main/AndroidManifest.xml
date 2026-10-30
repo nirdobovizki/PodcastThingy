@@ -31,8 +31,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- OPML files opened from email, messaging or file manager apps. Mail apps often label
-                 attachments as octet-stream, so that type is accepted too. -->
+            <!-- OPML and backup files opened from email, messaging or file manager apps. Mail apps often
+                 label attachments as octet-stream, so that type is accepted too. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -41,15 +41,17 @@
                 <data android:mimeType="text/x-opml" />
                 <data android:mimeType="text/xml" />
                 <data android:mimeType="application/xml" />
+                <data android:mimeType="application/json" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
-            <!-- OPML files shared to the app. -->
+            <!-- OPML and backup files shared to the app. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/x-opml" />
                 <data android:mimeType="text/xml" />
                 <data android:mimeType="application/xml" />
+                <data android:mimeType="application/json" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.nbdtech.podcastthingy.data.backup.BackupEpisode
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import kotlinx.coroutines.flow.Flow
 
@@ -96,6 +97,20 @@ abstract class PodcastDao {
 
     @Query("SELECT guid FROM episodes WHERE podcastId = :podcastId")
     abstract suspend fun guidsOf(podcastId: Long): List<String>
+
+    /** For a backup: the newest episode downloaded or played from the podcast. */
+    @Query(
+        """SELECT guid FROM episodes WHERE podcastId = :podcastId AND (filePath IS NOT NULL OR played = 1)
+           ORDER BY publishedAt DESC LIMIT 1""",
+    )
+    abstract suspend fun lastDownloadedGuid(podcastId: Long): String?
+
+    /** For a backup: the episodes on the device. */
+    @Query(
+        """SELECT p.feedUrl AS feedUrl, e.guid AS guid, e.played AS played, e.positionMs AS positionMs
+           FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.filePath IS NOT NULL""",
+    )
+    abstract suspend fun episodesOnDevice(): List<BackupEpisode>
 
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
     abstract suspend fun episodeByGuid(podcastId: Long, guid: String): EpisodeEntity?

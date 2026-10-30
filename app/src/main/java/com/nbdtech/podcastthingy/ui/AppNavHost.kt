@@ -41,10 +41,12 @@ import com.nbdtech.podcastthingy.data.download.NightlyPrefs
 import com.nbdtech.podcastthingy.data.download.isOnWifi
 import com.nbdtech.podcastthingy.data.settings.AppSettings
 import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
+import com.nbdtech.podcastthingy.data.backup.BackupRestorer
 import com.nbdtech.podcastthingy.data.opml.OpmlImporter
 import com.nbdtech.podcastthingy.playback.PlaybackConnection
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import com.nbdtech.podcastthingy.playback.PlaybackRules
+import com.nbdtech.podcastthingy.ui.backup.BackupRestoreDialog
 import com.nbdtech.podcastthingy.ui.common.DownloadBanner
 import com.nbdtech.podcastthingy.ui.common.DownloadResultBanner
 import com.nbdtech.podcastthingy.ui.common.NightlyErrorBanner
@@ -60,6 +62,7 @@ import com.nbdtech.podcastthingy.ui.search.SearchScreen
 import com.nbdtech.podcastthingy.ui.search.SearchViewModel
 import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
 import com.nbdtech.podcastthingy.ui.settings.SettingsScreen
+import com.nbdtech.podcastthingy.ui.settings.shareBackup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -92,6 +95,7 @@ private fun NavController.openOverPlayer(route: String) {
 fun AppNavHost(
     repository: PodcastRepository,
     opmlImporter: OpmlImporter,
+    backupRestorer: BackupRestorer,
     downloadScheduler: DownloadScheduler,
     playback: PlaybackConnection,
     playbackPrefs: PlaybackPrefs,
@@ -158,8 +162,12 @@ fun AppNavHost(
     val pickOpmlFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) opmlImporter.open(uri)
     }
+    val pickBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) backupRestorer.open(uri)
+    }
 
     OpmlImportDialog(opmlImporter)
+    BackupRestoreDialog(backupRestorer)
     if (exportingOpml) OpmlExportDialog(repository, onClose = { exportingOpml = false })
     if (showingDebugMenu) DebugMenuDialog(repository, downloadScheduler, onClose = { showingDebugMenu = false })
     val episodeToDebug = debuggingEpisode
@@ -312,6 +320,8 @@ fun AppNavHost(
                         },
                         onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
                         onExportOpml = { exportingOpml = true },
+                        onCreateBackup = { scope.launch { shareBackup(context, repository) } },
+                        onRestoreBackup = { pickBackupFile.launch(arrayOf(ANY_FILE_TYPE)) },
                         onOpenDebugMenu = if (BuildConfig.DEBUG) ({ showingDebugMenu = true }) else null,
                     )
                 }

@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(
                         repository = app.repository,
                         opmlImporter = app.opmlImporter,
+                        backupRestorer = app.backupRestorer,
                         downloadScheduler = app.downloadScheduler,
                         playback = app.playback,
                         playbackPrefs = app.playbackPrefs,
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         // A recreated activity has already handled its intent.
-        if (savedInstanceState == null) importOpmlFrom(intent)
+        if (savedInstanceState == null) openFileFrom(intent)
     }
 
     // The player is controlled through the playback service while the app is visible.
@@ -64,16 +65,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        importOpmlFrom(intent)
+        openFileFrom(intent)
     }
 
-    // An OPML file opened or shared from another app.
-    private fun importOpmlFrom(intent: Intent) {
+    // An OPML or backup file opened or shared from another app.
+    private fun openFileFrom(intent: Intent) {
         val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             else -> null
         } ?: return
-        app.opmlImporter.open(uri)
+        app.receivedFileOpener.open(uri)
     }
 }

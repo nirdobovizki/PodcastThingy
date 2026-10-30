@@ -2,6 +2,8 @@ package com.nbdtech.podcastthingy
 
 import android.app.Application
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.backup.BackupRestorer
+import com.nbdtech.podcastthingy.data.backup.ReceivedFileOpener
 import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.AppDatabase
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
@@ -63,6 +65,15 @@ class PodcastThingyApp : Application() {
     }
 
     val opmlImporter: OpmlImporter by lazy { OpmlImporter(repository, contentResolver, appScope) }
+
+    val backupRestorer: BackupRestorer by lazy {
+        BackupRestorer(repository, downloadScheduler, contentResolver, appScope)
+    }
+
+    /** Files opened or shared from other apps: a backup or an OPML file. */
+    val receivedFileOpener: ReceivedFileOpener by lazy {
+        ReceivedFileOpener(contentResolver, appScope, opmlImporter, backupRestorer)
+    }
 
     /** Plays episodes following the queue rules; shared by the UI and the playback service. */
     val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs) }

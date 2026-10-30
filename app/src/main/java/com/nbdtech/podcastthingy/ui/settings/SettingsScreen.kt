@@ -68,8 +68,8 @@ private class NumberEdit(
 
 /**
  * Every setting from the spec, grouped as on the canvas. [onUpdate] stores a change; [onNightlyTimeChange] also
- * moves the scheduled nightly download. The Backup rows stay disabled until step 14. [onOpenDebugMenu] is set in
- * debug builds only; long-pressing the title calls it.
+ * moves the scheduled nightly download. [onOpenDebugMenu] is set in debug builds only; long-pressing the title
+ * calls it.
  */
 @Composable
 fun SettingsScreen(
@@ -79,6 +79,8 @@ fun SettingsScreen(
     onNightlyTimeChange: (hour: Int, minute: Int) -> Unit,
     onImportOpml: () -> Unit,
     onExportOpml: () -> Unit,
+    onCreateBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onOpenDebugMenu: (() -> Unit)?,
 ) {
     var numberEdit: NumberEdit? by remember { mutableStateOf(null) }
@@ -188,18 +190,17 @@ fun SettingsScreen(
             ActionRow(AppIcons.Export, stringResource(R.string.settings_export_opml), subtitle = null, onClick = onExportOpml)
 
             SectionHeader(stringResource(R.string.settings_backup))
-            // Scaffolding: backup and restore arrive in step 14.
             ActionRow(
                 AppIcons.Export,
                 stringResource(R.string.settings_create_backup),
                 subtitle = stringResource(R.string.settings_create_backup_hint),
-                onClick = null,
+                onClick = onCreateBackup,
             )
             ActionRow(
                 AppIcons.Import,
                 stringResource(R.string.settings_restore_backup),
                 subtitle = stringResource(R.string.settings_restore_backup_hint),
-                onClick = null,
+                onClick = onRestoreBackup,
             )
         }
     }

@@ -1,6 +1,11 @@
 package com.nbdtech.podcastthingy.data
 
 import android.util.Xml
+import com.nbdtech.podcastthingy.data.backup.Backup
+import com.nbdtech.podcastthingy.data.backup.BackupEpisode
+import com.nbdtech.podcastthingy.data.backup.BackupPodcast
+import com.nbdtech.podcastthingy.data.backup.RestorePlan
+import com.nbdtech.podcastthingy.data.backup.StoredEpisode
 import com.nbdtech.podcastthingy.data.covers.CoverStore
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.PodcastDao
@@ -332,6 +337,57 @@ class PodcastRepository(
         downloads.startDownloads()
         dao.podcastByFeedUrl(feedUrl)?.let { refreshPodcastCover(it.id) }
         return true
+    }
+
+    /** Everything a backup holds, as things are now. */
+    suspend fun backup(): Backup {
+        val podcasts = dao.subscribedPodcasts().map { podcast ->
+            BackupPodcast(podcast.feedUrl, podcast.title, dao.lastDownloadedGuid(podcast.id))
+        }
+        return Backup(
+            settings = settingsPrefs.settings.first(),
+            speed = playbackPrefs.speed.first(),
+            podcasts = podcasts,
+            episodes = dao.episodesOnDevice(),
+        )
+    }
+
+    /** Restoring a backup: its settings and playback speed replace the current ones. */
+    suspend fun restoreSettings(backup: Backup) {
+        settingsPrefs.update { backup.settings }
+        playbackPrefs.setSpeed(backup.speed)
+    }
+
+    /**
+     * Restoring a backup: subscribes to the podcast from its loaded [feed] (unless already subscribed, under any
+     * URL) without the usual new-subscription downloads, then downloads what RestorePlan says, given the backup's
+     * [onDevice] episodes of this podcast. Returns false when it was already subscribed.
+     */
+    suspend fun restorePodcast(podcast: BackupPodcast, feed: ParsedFeed, onDevice: List<BackupEpisode>): Boolean {
+        val subscribedUrl = subscribedFeedUrlOf(podcast.feedUrl, feed)
+        if (subscribedUrl == null) {
+            val entity = podcastEntity(podcast.feedUrl, feed, fallbackArtworkUrl = null)
+            dao.subscribe(entity, feed.episodes.map { episodeEntity(it) }, downloadCount = 0)
+        }
+        val stored = dao.podcastByFeedUrl(subscribedUrl ?: podcast.feedUrl)
+            ?: throw IllegalStateException("Podcast ${podcast.feedUrl} missing right after subscribing")
+        val episodes = dao.episodesOf(stored.id)
+        val plan = RestorePlan.create(
+            episodes.map { StoredEpisode(it.id, it.guid, it.publishedAt) },
+            podcast.lastDownloadedGuid,
+            onDevice,
+        )
+        // Episodes already on this device stay as they are.
+        val notOnDevice = episodes.filter { it.filePath == null }.map { it.id }.toSet()
+        dao.requestDownloads(plan.download.filter { it in notOnDevice })
+        // After requesting, since requesting a download marks the episode as not played.
+        for (state in plan.states.filter { it.id in notOnDevice }) {
+            dao.setPlayed(state.id, state.played, if (state.played) System.currentTimeMillis() else null)
+            dao.savePosition(state.id, state.positionMs)
+        }
+        downloads.startDownloads()
+        if (subscribedUrl == null) refreshPodcastCover(stored.id)
+        return subscribedUrl == null
     }
 
     // Used by the download worker.
