@@ -8,6 +8,8 @@ import androidx.media3.common.Player
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** An episode ready for the player: its media item and where to start. */
@@ -23,6 +25,10 @@ class QueuePlayer(
     private val coverUris: CoverUris,
 ) {
 
+    // One episode loads at a time: loading can take seconds (estimating the loudness), and a second request for the
+    // same episode meanwhile (Play tapped again) would load it again, jumping back to where it started.
+    private val loading = Mutex()
+
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
         if (load(player, episodeId, recordHistory)) player.play()
@@ -33,7 +39,7 @@ class QueuePlayer(
      * replaces goes into the history Previous uses, unless [recordHistory] is false. Returns false when the episode
      * can't be played (it doesn't exist or isn't downloaded).
      */
-    suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
+    suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean = loading.withLock {
         if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
         val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
             ?: return false
