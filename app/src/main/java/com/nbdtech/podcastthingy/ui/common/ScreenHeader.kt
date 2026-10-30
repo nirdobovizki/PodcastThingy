@@ -5,7 +5,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -38,26 +37,27 @@ fun ScreenHeader(
         modifier = Modifier.padding(end = 12.dp, top = 14.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                // Shrinks rather than pushing the actions off screen when the title is long.
-                .weight(1f, fill = false)
-                .combinedClickable(role = Role.Button, onClick = onBack, onLongClick = onTitleLongClick)
-                .padding(start = 8.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BackArrow(stringResource(R.string.back))
-            Text(
-                text = title,
-                modifier = Modifier.padding(start = 6.dp),
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        // The free width goes to this box, so the actions end up at the end; the back area takes what it needs at
+        // its start, and a long title is cut off rather than pushing the actions off screen.
+        Box(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier
+                    .combinedClickable(role = Role.Button, onClick = onBack, onLongClick = onTitleLongClick)
+                    .padding(start = 8.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BackArrow(stringResource(R.string.back))
+                Text(
+                    text = title,
+                    modifier = Modifier.padding(start = 6.dp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         actions()
     }
 }
