@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import com.nbdtech.podcastthingy.data.settings.AppSettings
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.common.ScreenHeader
@@ -53,11 +54,20 @@ import com.nbdtech.podcastthingy.ui.theme.SnackbarAction
 import com.nbdtech.podcastthingy.ui.theme.SnackbarBackground
 import com.nbdtech.podcastthingy.ui.theme.SnackbarText
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
-/** The queue in playback order; the top episode is the one playing (or next to play). */
+private val nightlyTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
+/**
+ * The queue in playback order; the top episode is the one playing (or next to play). [settings] give the empty
+ * queue's message its nightly download time and Wi-Fi rule.
+ */
 @Composable
 fun QueueScreen(
     queue: List<QueueEpisode>,
+    settings: AppSettings,
     onBack: () -> Unit,
     onDownloadNow: () -> Unit,
     onRemove: (episodeId: Long) -> Unit,
@@ -77,7 +87,7 @@ fun QueueScreen(
         }
         Box(modifier = Modifier.weight(1f)) {
             if (queue.isEmpty()) {
-                EmptyQueue(onDownloadNow)
+                EmptyQueue(settings, onDownloadNow)
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(queue, key = { _, item -> item.episode.id }) { index, item ->
@@ -188,7 +198,7 @@ private fun QueueRow(item: QueueEpisode, nowPlaying: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun EmptyQueue(onDownloadNow: () -> Unit) {
+private fun EmptyQueue(settings: AppSettings, onDownloadNow: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -213,7 +223,10 @@ private fun EmptyQueue(onDownloadNow: () -> Unit) {
             modifier = Modifier.padding(top = 22.dp),
         )
         Text(
-            text = stringResource(R.string.queue_empty_message),
+            text = stringResource(
+                if (settings.wifiOnly) R.string.queue_empty_message else R.string.queue_empty_message_any_network,
+                nightlyTimeFormatter.format(LocalTime.of(settings.nightlyHour, settings.nightlyMinute)),
+            ),
             color = colors.onSurfaceVariant,
             fontSize = 14.sp,
             lineHeight = 21.sp,

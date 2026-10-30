@@ -53,6 +53,7 @@ import com.nbdtech.podcastthingy.ui.common.NightlyErrorBanner
 import com.nbdtech.podcastthingy.ui.debug.DebugMenuDialog
 import com.nbdtech.podcastthingy.ui.debug.EpisodeDebugDialog
 import com.nbdtech.podcastthingy.ui.episodes.EpisodeListScreen
+import com.nbdtech.podcastthingy.ui.firstrun.FirstRunScreen
 import com.nbdtech.podcastthingy.ui.opml.OpmlImportDialog
 import com.nbdtech.podcastthingy.ui.player.MiniPlayer
 import com.nbdtech.podcastthingy.ui.player.PlayerScreen
@@ -64,6 +65,7 @@ import com.nbdtech.podcastthingy.ui.settings.OpmlExportDialog
 import com.nbdtech.podcastthingy.ui.settings.SettingsScreen
 import com.nbdtech.podcastthingy.ui.settings.shareBackup
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -110,6 +112,7 @@ fun AppNavHost(
     val navController = rememberNavController()
     val goBack: () -> Unit = { navController.popBackStack() }
     val podcasts by repository.podcastList.collectAsState(initial = emptyList())
+    val hasSubscriptions by remember { repository.podcastList.map { it.isNotEmpty() } }.collectAsState(initial = null)
     val queue by repository.queue.collectAsState(initial = emptyList())
     val downloadProgress by downloadScheduler.progress.collectAsState(initial = null)
     val context = LocalContext.current
@@ -223,31 +226,40 @@ fun AppNavHost(
             popExitTransition = { ExitTransition.None },
         ) {
             composable(Routes.PLAYER) {
-                PlayerScreen(
-                    queueCount = queue.size,
-                    episode = playerEpisode,
-                    playback = playbackState,
-                    speed = speed,
-                    skipBackSeconds = settings.skipBackSeconds,
-                    skipForwardSeconds = settings.skipForwardSeconds,
-                    downloadBanner = playerBanner,
-                    onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
-                    onDownloadNow = downloadNow,
-                    onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
-                    onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
-                    onPlayPause = playback::playPause,
-                    onSeekBack = { episodeId -> playback.seekBack(episodeId, settings.skipBackSeconds) },
-                    onSeekForward = { episodeId -> playback.seekForward(episodeId, settings.skipForwardSeconds) },
-                    onSeekTo = playback::seekTo,
-                    onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
-                    onPrevious = playback::previous,
-                    onNext = playback::next,
-                    onNotInterested = playback::notInterested,
-                    onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
-                    onPause = playback::pause,
-                    // TEMP gain badge.
-                    normalizeVolume = settings.normalizeVolume,
-                )
+                // With no subscriptions the first-run screen takes the Player's place; nothing shows until known.
+                when (hasSubscriptions) {
+                    false -> FirstRunScreen(
+                        onFindPodcast = { navController.navigate(Routes.SEARCH) { launchSingleTop = true } },
+                        onImportOpml = { pickOpmlFile.launch(arrayOf(ANY_FILE_TYPE)) },
+                        onRestoreBackup = { pickBackupFile.launch(arrayOf(ANY_FILE_TYPE)) },
+                    )
+                    true -> PlayerScreen(
+                        queueCount = queue.size,
+                        episode = playerEpisode,
+                        playback = playbackState,
+                        speed = speed,
+                        skipBackSeconds = settings.skipBackSeconds,
+                        skipForwardSeconds = settings.skipForwardSeconds,
+                        downloadBanner = playerBanner,
+                        onOpenPodcasts = { navController.openOverPlayer(Routes.PODCASTS) },
+                        onDownloadNow = downloadNow,
+                        onOpenQueue = { navController.openOverPlayer(Routes.QUEUE) },
+                        onOpenSettings = { navController.openOverPlayer(Routes.SETTINGS) },
+                        onPlayPause = playback::playPause,
+                        onSeekBack = { episodeId -> playback.seekBack(episodeId, settings.skipBackSeconds) },
+                        onSeekForward = { episodeId -> playback.seekForward(episodeId, settings.skipForwardSeconds) },
+                        onSeekTo = playback::seekTo,
+                        onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
+                        onPrevious = playback::previous,
+                        onNext = playback::next,
+                        onNotInterested = playback::notInterested,
+                        onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
+                        onPause = playback::pause,
+                        // TEMP gain badge.
+                        normalizeVolume = settings.normalizeVolume,
+                    )
+                    null -> {}
+                }
             }
             composable(Routes.PODCASTS) {
                 WithBottomBar(bottomBar) {
@@ -297,6 +309,7 @@ fun AppNavHost(
                 WithBottomBar(bottomBar) {
                     QueueScreen(
                         queue = queue,
+                        settings = settings,
                         onBack = goBack,
                         onDownloadNow = downloadNow,
                         onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },

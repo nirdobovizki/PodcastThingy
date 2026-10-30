@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Playback keeps going in the background as a media playback foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The download progress and playback notifications (Android 13 and later ask the user). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- usesCleartextTraffic: many feeds and episode files are still on http:// URLs. They're tried over https
          first (HttpsFirstInterceptor) and only fetched over plain http when that fails. -->

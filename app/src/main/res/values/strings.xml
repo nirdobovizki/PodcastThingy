@@ -30,7 +30,11 @@
     <string name="queue_removed">Removed “%1$s”</string>
     <string name="undo">Undo</string>
     <string name="queue_empty_title">No downloaded episodes</string>
-    <string name="queue_empty_message">New episodes download every night at 2:00 AM on Wi-Fi. You can also download them now.</string>
+    <string name="queue_empty_message">New episodes download every night at %1$s on Wi-Fi. You can also download them now.</string>
+    <string name="queue_empty_message_any_network">New episodes download every night at %1$s. You can also download them now.</string>
+    <string name="first_run_message">You’re not subscribed to anything yet. Add your first podcast and we’ll download its latest episodes, ready for the drive.</string>
+    <string name="first_run_find_podcast">Find a podcast</string>
+    <string name="first_run_import_opml">Import OPML file</string>
     <string name="no_subscriptions">No subscriptions yet. Tap + to find a podcast.</string>
     <string name="podcast_latest">Latest: %1$s</string>
     <string name="podcast_no_episodes">No episodes</string>

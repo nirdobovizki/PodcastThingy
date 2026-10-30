@@ -41,3 +41,6 @@ val MissingFileCardText = Color(0xFFE3C9C6)
 // Popup menus are light so they stand out from the dark screens.
 val PopupBackground = Color(0xFFE8E8EC)
 val PopupText = Color(0xFF000000)
+
+// The first-run screen's message.
+val FirstRunText = Color(0xFFC9C9CF)

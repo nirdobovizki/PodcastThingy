@@ -1,13 +1,17 @@
 package com.nbdtech.podcastthingy
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.nbdtech.podcastthingy.ui.AppNavHost
 import com.nbdtech.podcastthingy.ui.theme.PodcastThingyTheme
@@ -23,6 +28,9 @@ class MainActivity : ComponentActivity() {
 
     private val app: PodcastThingyApp
         get() = application as PodcastThingyApp
+
+    // Asked again at every start while missing; the app works without it, just without notifications.
+    private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,8 +56,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // A recreated activity has already handled its intent.
-        if (savedInstanceState == null) openFileFrom(intent)
+        // A recreated activity has already handled its intent and asked for permissions.
+        if (savedInstanceState == null) {
+            askForMissingPermissions()
+            openFileFrom(intent)
+        }
     }
 
     // The player is controlled through the playback service while the app is visible.
@@ -66,6 +77,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFileFrom(intent)
+    }
+
+    // Notifications are the only permission the app asks for (Android 13 and later).
+    private fun askForMissingPermissions() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+            requestNotifications.launch(permission)
+        }
     }
 
     // An OPML or backup file opened or shared from another app.
