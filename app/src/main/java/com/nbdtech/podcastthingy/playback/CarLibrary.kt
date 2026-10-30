@@ -1,17 +1,21 @@
 package com.nbdtech.podcastthingy.playback
 
 import android.content.Context
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -19,15 +23,19 @@ import com.google.common.util.concurrent.SettableFuture
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import com.nbdtech.podcastthingy.data.settings.AppSettings
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * What the car browses and plays (spec: Queue, Android Auto): a single Queue list, in playback order, read-only.
  * Choosing an episode plays it with the Player's rules; resuming playback (the car connecting, a headset's play
- * button) plays the Player's episode.
+ * button) plays the Player's episode. The Player's extra buttons are custom actions, in the order the Android Auto
+ * priority setting gives them.
  */
 @OptIn(UnstableApi::class)
 class CarLibrary(
@@ -35,6 +43,8 @@ class CarLibrary(
     private val player: Player,
     private val queuePlayer: QueuePlayer,
     private val repository: PodcastRepository,
+    private val settingsPrefs: SettingsPrefs,
+    private val playbackPrefs: PlaybackPrefs,
     private val coverUris: CoverUris,
     private val scope: CoroutineScope,
 ) : MediaLibrarySession.Callback {
@@ -42,7 +52,90 @@ class CarLibrary(
     companion object {
         const val ROOT_ID = "root"
         const val QUEUE_ID = "queue"
+        private const val COMMAND_PREFIX = "com.nbdtech.podcastthingy.car."
+        private const val MILLIS_PER_SECOND = 1000L
     }
+
+    private val commands = CarAction.entries.associateWith { SessionCommand(COMMAND_PREFIX + it.name, Bundle.EMPTY) }
+
+    // The custom action buttons as they are now; they change with the settings and the speed.
+    private var buttons: List<CommandButton> = emptyList()
+    private var settings = AppSettings()
+
+    /** Keeps the custom actions up to date with the settings and the playback speed. */
+    fun start(session: MediaLibrarySession) {
+        scope.launch {
+            combine(settingsPrefs.settings, playbackPrefs.speed) { settings, speed -> settings to speed }
+                .collect { (newSettings, speed) ->
+                    settings = newSettings
+                    buttons = buttonsFor(newSettings, speed)
+                    session.setMediaButtonPreferences(buttons)
+                }
+        }
+    }
+
+    override fun onConnect(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): MediaSession.ConnectionResult {
+        val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+        commands.values.forEach { sessionCommands.add(it) }
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(sessionCommands.build())
+            .setMediaButtonPreferences(buttons)
+            .build()
+    }
+
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> {
+        val action = commands.entries.firstOrNull { it.value == customCommand }?.key
+            ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        when (action) {
+            CarAction.SKIP_BACK -> {
+                if (player.mediaItemCount > 0) {
+                    val back = settings.skipBackSeconds * MILLIS_PER_SECOND
+                    player.seekTo((player.currentPosition - back).coerceAtLeast(0))
+                }
+            }
+            CarAction.SKIP_FORWARD -> {
+                if (player.mediaItemCount > 0) {
+                    player.seekTo(player.currentPosition + settings.skipForwardSeconds * MILLIS_PER_SECOND)
+                }
+            }
+            CarAction.SPEED -> scope.launch {
+                val speed = PlaybackRules.nextSpeed(playbackPrefs.speed.first())
+                player.setPlaybackSpeed(speed)
+                playbackPrefs.setSpeed(speed)
+            }
+            CarAction.NOT_INTERESTED -> scope.launch {
+                val episodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
+                    ?: repository.playerEpisode.first()?.episode?.id
+                if (episodeId != null) queuePlayer.finish(player, episodeId)
+            }
+        }
+        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
+
+    // In the overflow slots, so the car keeps its own previous and next buttons.
+    private fun buttonsFor(settings: AppSettings, speed: Float): List<CommandButton> =
+        CarActions.order(settings.androidAutoPriority).map { action ->
+            val builder = when (action) {
+                CarAction.SKIP_BACK -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
+                    .setDisplayName(context.getString(R.string.skip_back, settings.skipBackSeconds))
+                CarAction.SKIP_FORWARD -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
+                    .setDisplayName(context.getString(R.string.skip_forward, settings.skipForwardSeconds))
+                CarAction.SPEED -> CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
+                    .setDisplayName(context.getString(R.string.playback_speed, PlaybackRules.speedLabel(speed)))
+                CarAction.NOT_INTERESTED -> CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setCustomIconResId(R.drawable.ic_car_not_interested)
+                    .setDisplayName(context.getString(R.string.not_interested))
+            }
+            builder.setSessionCommand(commands.getValue(action)).setSlots(CommandButton.SLOT_OVERFLOW).build()
+        }
 
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
