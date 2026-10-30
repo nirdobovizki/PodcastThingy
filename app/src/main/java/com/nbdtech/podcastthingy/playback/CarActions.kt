@@ -10,6 +10,9 @@ object CarActions {
     /** Android Auto, on the phone; the Desktop Head Unit connects through it too. */
     private const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
 
+    /** How long after the car connects a play request from it counts as the car resuming on its own. */
+    private const val CONNECT_PLAY_WINDOW_MILLIS = 5_000L
+
     /**
      * The custom actions in the order the Android Auto priority setting gives them; some head units show only the
      * first 3 (spec: Player, Android Auto constraints).
@@ -23,4 +26,12 @@ object CarActions {
 
     /** Whether a controller connecting to the playback service is the car. */
     fun isCar(packageName: String): Boolean = packageName == ANDROID_AUTO_PACKAGE
+
+    /**
+     * With Auto-play on Android Auto off, the app opens paused when the car connects (spec), even if the car itself
+     * asks to resume playing: a play request from the car this soon after it connected is ignored. A pause, or a
+     * play the driver asks for later, goes through.
+     */
+    fun ignorePlay(autoPlay: Boolean, millisSinceConnected: Long, isPlaying: Boolean): Boolean =
+        !autoPlay && !isPlaying && millisSinceConnected < CONNECT_PLAY_WINDOW_MILLIS
 }

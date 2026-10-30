@@ -2,6 +2,7 @@ package com.nbdtech.podcastthingy.playback
 
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -62,6 +63,9 @@ class CarLibrary(
     private var buttons: List<CommandButton> = emptyList()
     private var settings = AppSettings()
 
+    // When the car last connected, for telling its own resume request from the driver's.
+    private var carConnectedAt = 0L
+
     /** Keeps the custom actions up to date with the settings and the playback speed. */
     fun start(session: MediaLibrarySession) {
         scope.launch {
@@ -84,6 +88,37 @@ class CarLibrary(
             .setAvailableSessionCommands(sessionCommands.build())
             .setMediaButtonPreferences(buttons)
             .build()
+    }
+
+    /**
+     * The car connected (spec: Android Auto): the Player's episode is loaded where it stopped, and plays when
+     * Auto-play on Android Auto is on, or stays paused when it's off, whatever was playing when the car disconnected.
+     */
+    override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+        if (!CarActions.isCar(controller.packageName)) return
+        carConnectedAt = SystemClock.elapsedRealtime()
+        scope.launch {
+            val episodeId = repository.playerEpisode.first()?.episode?.id ?: return@launch
+            if (!queuePlayer.load(player, episodeId, recordHistory = false)) return@launch
+            coverUris.grantTo(controller.packageName, player.currentMediaItem?.mediaMetadata?.artworkUri)
+            if (settingsPrefs.settings.first().autoPlayOnAndroidAuto) player.play() else player.pause()
+        }
+    }
+
+    // With Auto-play on Android Auto off, the car's own attempt to resume right after connecting is ignored.
+    override fun onPlayerCommandRequest(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        playerCommand: Int,
+    ): Int {
+        val ignore = CarActions.isCar(controller.packageName) &&
+            playerCommand == Player.COMMAND_PLAY_PAUSE &&
+            CarActions.ignorePlay(
+                settings.autoPlayOnAndroidAuto,
+                SystemClock.elapsedRealtime() - carConnectedAt,
+                player.isPlaying,
+            )
+        return if (ignore) SessionError.ERROR_NOT_SUPPORTED else SessionResult.RESULT_SUCCESS
     }
 
     override fun onCustomCommand(

@@ -23,6 +23,27 @@ class CarActionsTest {
     }
 
     @Test
+    fun withAutoPlayOffTheCarsOwnPlayRightAfterConnectingIsIgnored() {
+        assertEquals(true, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 1_000, isPlaying = false))
+    }
+
+    @Test
+    fun withAutoPlayOnTheCarMayPlay() {
+        assertEquals(false, CarActions.ignorePlay(autoPlay = true, millisSinceConnected = 1_000, isPlaying = false))
+    }
+
+    @Test
+    fun laterPlayRequestsFromTheCarAreTheDriversOwn() {
+        assertEquals(false, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 10_000, isPlaying = false))
+    }
+
+    @Test
+    fun pausingRightAfterConnectingIsNeverIgnored() {
+        // Play/pause while playing pauses.
+        assertEquals(false, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 1_000, isPlaying = true))
+    }
+
+    @Test
     fun theCarIsAndroidAuto() {
         assertEquals(true, CarActions.isCar("com.google.android.projection.gearhead"))
         assertEquals(false, CarActions.isCar("com.nbdtech.podcastthingy"))
