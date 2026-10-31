@@ -53,6 +53,7 @@ fun EpisodeListScreen(
     podcast: PodcastEntity?,
     episodes: List<EpisodeEntity>,
     onBack: () -> Unit,
+    onPlay: (episodeId: Long) -> Unit,
     onMarkNotPlayed: (episodeId: Long) -> Unit,
     onSkip: (episodeId: Long) -> Unit,
     onDownload: (episodeId: Long) -> Unit,
@@ -69,6 +70,7 @@ fun EpisodeListScreen(
             items(episodes, key = { it.id }) { episode ->
                 EpisodeRow(
                     episode = episode,
+                    onPlay = { onPlay(episode.id) },
                     onMarkNotPlayed = { onMarkNotPlayed(episode.id) },
                     onSkip = { onSkip(episode.id) },
                     onDownload = { onDownload(episode.id) },
@@ -104,6 +106,7 @@ private fun Header(podcast: PodcastEntity, episodes: List<EpisodeEntity>) {
 @Composable
 private fun EpisodeRow(
     episode: EpisodeEntity,
+    onPlay: () -> Unit,
     onMarkNotPlayed: () -> Unit,
     onSkip: () -> Unit,
     onDownload: () -> Unit,
@@ -141,6 +144,11 @@ private fun EpisodeRow(
                 }
                 if (episode.played) Tag(stringResource(R.string.tag_played), colors.onSurfaceVariant, TagBackground)
                 if (onDevice) Tag(stringResource(R.string.tag_on_device), colors.primary, AccentTagBackground)
+            }
+        }
+        if (onDevice) {
+            IconButton(onClick = onPlay) {
+                Icon(AppIcons.Play, stringResource(R.string.play_episode, episode.title), Modifier.size(22.dp))
             }
         }
         if (episode.played && onDevice) {

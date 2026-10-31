@@ -306,6 +306,14 @@ fun AppNavHost(
                         podcast = podcast,
                         episodes = episodes,
                         onBack = goBack,
+                        // A played episode isn't queued, so it's marked not played first; otherwise the queue's top
+                        // would take its place at once. Like playing from the Queue, it stays on this screen.
+                        onPlay = { episodeId ->
+                            scope.launch {
+                                repository.setPlayed(episodeId, false)
+                                playback.play(episodeId)
+                            }
+                        },
                         onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
                         // Same as removing it from the Queue: it's marked as played.
                         onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
