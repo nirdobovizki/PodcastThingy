@@ -21,7 +21,7 @@ data class SessionPlayback(val playWhenReady: Boolean, @Player.State val playbac
 object PlaybackRules {
 
     /** The speed button cycles through these; the speed is global, not per podcast. */
-    val SPEEDS = listOf(1f, 1.5f, 2f)
+    val SPEEDS = listOf(1f, 1.5f, 2f, 2.5f, 3f)
 
     const val NORMAL_SPEED = 1f
 

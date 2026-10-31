@@ -24,7 +24,7 @@ Main screen. Available on both phone and Android Auto, with different control se
 - Prev / next episode. "Next" moves to the next episode in the queue, leaving the current one in the queue (not marked played). "Prev" goes to the previously played episode: if it is still in the queue it is moved to the top; if not, it is added at the top
 - Skip forward 30s / skip backward 10s (each independently configurable)
 - Progress bar showing episode length and time remaining
-- Playback speed control — a single button that cycles through a fixed list: 1×, 1.5×, 2×. Speed is global, not per podcast
+- Playback speed control — a single button that cycles through a fixed list: 1×, 1.5×, 2×, 2.5×, 3×. Speed is global, not per podcast
 - "Not interested" button (removes the episode from the queue and marks it as played)
 
 **Phone-only additions:**

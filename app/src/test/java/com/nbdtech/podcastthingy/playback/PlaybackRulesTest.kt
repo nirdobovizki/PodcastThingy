@@ -10,11 +10,13 @@ class PlaybackRulesTest {
     fun speedsCycleInOrder() {
         assertEquals(1.5f, PlaybackRules.nextSpeed(1f))
         assertEquals(2f, PlaybackRules.nextSpeed(1.5f))
+        assertEquals(2.5f, PlaybackRules.nextSpeed(2f))
+        assertEquals(3f, PlaybackRules.nextSpeed(2.5f))
     }
 
     @Test
     fun speedWrapsAroundAfterTheFastest() {
-        assertEquals(1f, PlaybackRules.nextSpeed(2f))
+        assertEquals(1f, PlaybackRules.nextSpeed(3f))
     }
 
     @Test
