@@ -229,8 +229,7 @@ class CarLibrary(
         val episodeId = chosen?.mediaId?.toLongOrNull()
             ?: return Futures.immediateFailedFuture(UnsupportedOperationException("No episode to play"))
         return future {
-            val currentEpisodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
-            playable(queuePlayer.prepare(currentEpisodeId, episodeId, recordHistory = true), controller.packageName)
+            playable(queuePlayer.prepareForSession(player, episodeId, recordHistory = true), controller.packageName)
         }
     }
 
@@ -241,7 +240,7 @@ class CarLibrary(
     ): ListenableFuture<MediaItemsWithStartPosition> = future {
         val episodeId = repository.playerEpisode.first()?.episode?.id
             ?: throw UnsupportedOperationException("Nothing to play")
-        playable(queuePlayer.prepare(null, episodeId, recordHistory = false), controller.packageName)
+        playable(queuePlayer.prepareForSession(player, episodeId, recordHistory = false), controller.packageName)
     }
 
     private fun playable(playable: PlayableEpisode?, packageName: String): MediaItemsWithStartPosition {

@@ -77,12 +77,31 @@ class QueuePlayer(
     }
 
     /**
-     * The episode as a media item at its saved position, made the current episode, for when Media3 puts it in the
-     * player itself (the car choosing an episode, or resuming playback). [currentEpisodeId] is the episode it
-     * replaces, which goes into the history Previous uses unless [recordHistory] is false. Null when the episode
-     * can't be played.
+     * The episode as a media item at its saved position, made the current episode, for when Media3 puts it in
+     * [player] itself (the car choosing an episode, or resuming playback). Like [load], the episode in the player
+     * stops at once and the spinner shows while it gets ready, one load at a time. The episode it replaces goes into
+     * the history Previous uses unless [recordHistory] is false. Null when the episode can't be played, or another
+     * episode was asked for meanwhile.
      */
-    suspend fun prepare(currentEpisodeId: Long?, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
+    suspend fun prepareForSession(player: Player, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
+        player.pause()
+        mutableLoadingEpisodeId.value = episodeId
+        try {
+            return loads.run(episodeId) {
+                prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
+            }
+        } finally {
+            // A newer request keeps its spinner.
+            mutableLoadingEpisodeId.compareAndSet(episodeId, null)
+        }
+    }
+
+    /**
+     * The episode as a media item at its saved position, made the current episode. [currentEpisodeId] is the
+     * episode it replaces, which goes into the history Previous uses unless [recordHistory] is false. Null when the
+     * episode can't be played.
+     */
+    private suspend fun prepare(currentEpisodeId: Long?, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
         val episode = repository.episodeWithPodcast(episodeId) ?: return null
         if (episode.episode.filePath == null) return null
         // Made the current episode first, so the Player shows it while its loudness is measured.
