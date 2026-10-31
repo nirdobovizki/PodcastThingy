@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 4x1 home screen widget (canvas: Home screen widget): cover, podcast and episode names, previous,
-     play/pause and next. Tapping the cover or the names opens the Player. -->
+     play/pause (with the progress ring), next and not interested. Tapping the cover or the names opens the Player. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -60,31 +60,68 @@
 
     <ImageButton
         android:id="@+id/widget_previous"
-        android:layout_width="40dp"
+        android:layout_width="50dp"
         android:layout_height="48dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/previous_episode"
-        android:padding="10dp"
+        android:paddingStart="15dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="15dp"
+        android:paddingBottom="10dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_widget_previous" />
 
-    <ImageButton
-        android:id="@+id/widget_play_pause"
+    <!-- The play button is also the episode's progress: a ring that fills clockwise from the top. -->
+    <FrameLayout
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/widget_play_background"
-        android:contentDescription="@string/play"
-        android:padding="15dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_widget_play" />
+        android:background="@drawable/widget_play_background">
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:indeterminate="false"
+            android:max="1000"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_play_progress" />
+
+        <ImageButton
+            android:id="@+id/widget_play_pause"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/play"
+            android:padding="15dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_play" />
+    </FrameLayout>
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="40dp"
+        android:layout_width="50dp"
         android:layout_height="48dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/next_episode"
-        android:padding="10dp"
+        android:paddingStart="15dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="15dp"
+        android:paddingBottom="10dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_widget_next" />
+
+    <ImageButton
+        android:id="@+id/widget_not_interested"
+        android:layout_width="50dp"
+        android:layout_height="48dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/not_interested"
+        android:paddingStart="15dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="15dp"
+        android:paddingBottom="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_not_interested" />
 </LinearLayout>

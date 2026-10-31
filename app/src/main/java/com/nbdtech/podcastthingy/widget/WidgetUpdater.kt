@@ -28,6 +28,11 @@ object WidgetUpdater {
     private const val REQUEST_PREVIOUS = 1
     private const val REQUEST_PLAY_PAUSE = 2
     private const val REQUEST_NEXT = 3
+    private const val REQUEST_NOT_INTERESTED = 4
+
+    // The play button's progress ring is in thousandths of the episode.
+    private const val PROGRESS_MAX = 1_000
+    private const val MILLIS_PER_SECOND = 1_000L
 
     /** [isPlaying] is whether [episode] itself is playing. */
     suspend fun update(context: Context, episode: QueueEpisode?, isPlaying: Boolean) {
@@ -51,6 +56,7 @@ object WidgetUpdater {
             R.id.widget_play_pause,
             context.getString(if (isPlaying) R.string.pause else R.string.play),
         )
+        views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progress(episode), false)
         views.setOnClickPendingIntent(R.id.widget_open, openPlayer(context))
         views.setOnClickPendingIntent(
             R.id.widget_previous,
@@ -61,7 +67,20 @@ object WidgetUpdater {
             action(context, PlayerWidget.ACTION_PLAY_PAUSE, REQUEST_PLAY_PAUSE),
         )
         views.setOnClickPendingIntent(R.id.widget_next, action(context, PlayerWidget.ACTION_NEXT, REQUEST_NEXT))
+        views.setOnClickPendingIntent(
+            R.id.widget_not_interested,
+            action(context, PlayerWidget.ACTION_NOT_INTERESTED, REQUEST_NOT_INTERESTED),
+        )
         manager.updateAppWidget(widget, views)
+    }
+
+    // How far into the episode its saved position is, out of PROGRESS_MAX; an empty ring when the feed gave no
+    // duration. The position is saved every few seconds while playing, which redraws the widget.
+    private fun progress(episode: QueueEpisode?): Int {
+        val durationSeconds = episode?.episode?.durationSeconds ?: return 0
+        if (durationSeconds <= 0) return 0
+        val durationMs = durationSeconds * MILLIS_PER_SECOND
+        return (episode.episode.positionMs * PROGRESS_MAX / durationMs).toInt().coerceIn(0, PROGRESS_MAX)
     }
 
     private fun openPlayer(context: Context): PendingIntent {

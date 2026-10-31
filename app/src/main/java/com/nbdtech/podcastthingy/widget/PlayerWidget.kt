@@ -25,6 +25,7 @@ class PlayerWidget : AppWidgetProvider() {
         const val ACTION_PLAY_PAUSE = "com.nbdtech.podcastthingy.widget.PLAY_PAUSE"
         const val ACTION_PREVIOUS = "com.nbdtech.podcastthingy.widget.PREVIOUS"
         const val ACTION_NEXT = "com.nbdtech.podcastthingy.widget.NEXT"
+        const val ACTION_NOT_INTERESTED = "com.nbdtech.podcastthingy.widget.NOT_INTERESTED"
 
         // How long a button's broadcast may stay open: under the 10 s Android allows a receiver.
         private const val MAX_BROADCAST_MILLIS = 9_000L
@@ -47,7 +48,9 @@ class PlayerWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        if (action != ACTION_PLAY_PAUSE && action != ACTION_PREVIOUS && action != ACTION_NEXT) {
+        if (action != ACTION_PLAY_PAUSE && action != ACTION_PREVIOUS && action != ACTION_NEXT &&
+            action != ACTION_NOT_INTERESTED
+        ) {
             super.onReceive(context, intent)
             return
         }
@@ -80,6 +83,7 @@ class PlayerWidget : AppWidgetProvider() {
                 }
                 ACTION_PREVIOUS -> app.queuePlayer.previous(controller, episodeId)
                 ACTION_NEXT -> app.queuePlayer.next(controller, episodeId)
+                ACTION_NOT_INTERESTED -> app.queuePlayer.finish(controller, episodeId)
             }
         } finally {
             controller.release()

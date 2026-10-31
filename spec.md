@@ -62,7 +62,8 @@ Main screen. Available on both phone and Android Auto, with different control se
 A 4x1 Android home screen widget mirroring the current episode.
 
 - Cover image, podcast name, episode name (name cropped/truncated to fit the widget's width).
-- Play/pause control.
+- Play/pause control. The play/pause button is also the episode's progress bar: a black circle with a thin accent border, and a thick accent arc for the part played, starting at the top and going clockwise.
+- "Not interested" button, on the right (same effect as the Player's).
 - Skip to next / previous episode (same semantics as the player: moves through the queue, does not use the skip-forward/skip-backward seek amounts).
 - Not applicable to Android Auto — this is an Android home screen feature, unrelated to the car.
 - Tapping the widget's cover/text area opens the app directly to the Player screen.
