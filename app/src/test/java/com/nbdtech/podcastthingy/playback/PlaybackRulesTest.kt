@@ -184,4 +184,23 @@ class PlaybackRulesTest {
     fun aLoadedEpisodeNotQueuedIsStillOnTop() {
         assertEquals(listOf(9L, 1L, 2L), PlaybackRules.sessionQueue(loadedEpisodeId = 9, queue = listOf(1, 2)))
     }
+
+    @Test
+    fun theSessionSendsTheAppsCoverOverOneEmbeddedInTheFile() {
+        assertEquals(SessionCover.APP_COVER, PlaybackRules.sessionCover(hasAppCover = true, hasEmbeddedCover = true))
+        assertEquals(SessionCover.APP_COVER, PlaybackRules.sessionCover(hasAppCover = true, hasEmbeddedCover = false))
+    }
+
+    @Test
+    fun withoutTheAppsCoverTheSessionSendsTheEmbeddedOne() {
+        assertEquals(
+            SessionCover.EMBEDDED_COVER,
+            PlaybackRules.sessionCover(hasAppCover = false, hasEmbeddedCover = true),
+        )
+    }
+
+    @Test
+    fun withNoCoverTheSessionSendsNone() {
+        assertEquals(SessionCover.NONE, PlaybackRules.sessionCover(hasAppCover = false, hasEmbeddedCover = false))
+    }
 }

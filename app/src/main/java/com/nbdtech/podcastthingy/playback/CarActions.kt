@@ -1,6 +1,7 @@
 package com.nbdtech.podcastthingy.playback
 
 import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.data.settings.AndroidAutoPriority
 
 /** The Player's extra buttons, which Android Auto shows as custom actions. */
@@ -37,6 +38,25 @@ object CarActions {
         3f -> R.drawable.ic_car_speed_3x
         else -> null
     }
+
+    /**
+     * Whether the car shows [old] and [new] the same: the same episodes in the same order, each with the same title,
+     * podcast and cover. Saving the playback position, every few seconds while playing and on every pause or skip,
+     * changes the queue but not what the car shows of it. Sending the car the same queue again scrolls its queue
+     * back to the top and redraws its playing screen.
+     */
+    fun sameCarQueue(old: List<QueueEpisode>, new: List<QueueEpisode>): Boolean =
+        old.map(::carRow) == new.map(::carRow)
+
+    // What a queue row in the car shows; the cover is the episode's, else the podcast's (see CoverUris).
+    private data class CarRow(val episodeId: Long, val title: String, val podcastTitle: String, val covers: List<String?>)
+
+    private fun carRow(item: QueueEpisode): CarRow = CarRow(
+        item.episode.id,
+        item.episode.title,
+        item.podcastTitle,
+        listOf(item.episode.coverPath, item.podcastCoverPath, item.podcastArtworkUrl),
+    )
 
     /** Whether a controller connecting to the playback service is the car. */
     fun isCar(packageName: String): Boolean = packageName == ANDROID_AUTO_PACKAGE

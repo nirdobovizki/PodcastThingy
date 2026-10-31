@@ -8,7 +8,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.nbdtech.podcastthingy.MainActivity
@@ -17,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -29,6 +33,9 @@ class PlaybackService : MediaLibraryService() {
         const val SEEK_BACK_MILLIS = 10_000L
         const val SEEK_FORWARD_MILLIS = 30_000L
         const val SAVE_POSITION_EVERY_MILLIS = 5_000L
+
+        // Saved covers are often thousands of pixels wide; the session's cover image doesn't need more than this.
+        const val COVER_IMAGE_MAX_PIXELS = 1024
     }
 
     private val scope = MainScope()
@@ -107,15 +114,29 @@ class PlaybackService : MediaLibraryService() {
         )
         val queueRulesPlayer =
             QueueRulesPlayer(this, player, app.queuePlayer, app.repository, scope, library::sessionQueueItem)
+        // As Media3 would make it, with the app's own cover and a size limit.
+        val coverLoader = CacheBitmapLoader(
+            CoverBitmapLoader(
+                DataSourceBitmapLoader(
+                    DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get(),
+                    DefaultDataSource.Factory(this),
+                    null,
+                    COVER_IMAGE_MAX_PIXELS,
+                ),
+            ),
+        )
         val librarySession = MediaLibrarySession.Builder(this, queueRulesPlayer, library)
             .setSessionActivity(openApp)
+            .setBitmapLoader(coverLoader)
             .build()
         session = librarySession
         library.start(librarySession)
         queueRulesPlayer.attach(librarySession)
         // The car's Queue list follows the queue.
         scope.launch {
-            app.repository.queue.collect { librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null) }
+            app.repository.queue.distinctUntilChanged(CarActions::sameCarQueue).collect {
+                librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null)
+            }
         }
         // The episode in the player leaving the queue another way (deleted from the Queue, marked played,
         // unsubscribed) works like Not interested: the queue's top takes its place.

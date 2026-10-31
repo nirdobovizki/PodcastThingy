@@ -15,6 +15,9 @@ sealed interface PlayerUpdate {
     data object Stop : PlayerUpdate
 }
 
+/** Which cover the media session sends as an image with the episode. */
+enum class SessionCover { APP_COVER, EMBEDDED_COVER, NONE }
+
 /** The playback state of a player, as the media session reports it. */
 data class SessionPlayback(val playWhenReady: Boolean, @Player.State val playbackState: Int, val isPlaying: Boolean)
 
@@ -89,6 +92,17 @@ object PlaybackRules {
      */
     fun sessionQueue(loadedEpisodeId: Long, queue: List<Long>): List<Long> =
         listOf(loadedEpisodeId) + queue.filter { it != loadedEpisodeId }
+
+    /**
+     * The cover the media session sends as an image: the app's own, the one the car also loads from the link it
+     * gets, else one embedded in the episode's audio file. An embedded cover can differ from the app's, or fail to
+     * load, which left some cars' small side window gray.
+     */
+    fun sessionCover(hasAppCover: Boolean, hasEmbeddedCover: Boolean): SessionCover = when {
+        hasAppCover -> SessionCover.APP_COVER
+        hasEmbeddedCover -> SessionCover.EMBEDDED_COVER
+        else -> SessionCover.NONE
+    }
 
     /**
      * What the media session reports for [player]. While an episode gets ready to play ([starting]), it's buffering

@@ -1,6 +1,8 @@
 package com.nbdtech.podcastthingy.playback
 
 import com.nbdtech.podcastthingy.R
+import com.nbdtech.podcastthingy.data.db.EpisodeEntity
+import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.data.settings.AndroidAutoPriority
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -68,5 +70,46 @@ class CarActionsTest {
     @Test
     fun aSpeedNotInTheListHasNoIcon() {
         assertEquals(null, CarActions.speedIcon(1.25f))
+    }
+
+    private fun queued(id: Long, positionMs: Long = 0, coverPath: String? = null) = QueueEpisode(
+        episode = EpisodeEntity(
+            id = id,
+            podcastId = 1,
+            guid = "guid-$id",
+            title = "Episode $id",
+            publishedAt = null,
+            durationSeconds = null,
+            audioUrl = "https://example.com/$id.mp3",
+            filePath = "/episodes/$id.mp3",
+            coverPath = coverPath,
+            positionMs = positionMs,
+        ),
+        podcastTitle = "Podcast",
+        podcastArtworkUrl = "https://example.com/cover.jpg",
+        podcastCoverPath = null,
+    )
+
+    @Test
+    fun aSavedPositionDoesNotChangeTheCarsQueue() {
+        assertEquals(
+            true,
+            CarActions.sameCarQueue(listOf(queued(1), queued(2)), listOf(queued(1, positionMs = 5_000), queued(2))),
+        )
+    }
+
+    @Test
+    fun aReorderedQueueChangesTheCarsQueue() {
+        assertEquals(false, CarActions.sameCarQueue(listOf(queued(1), queued(2)), listOf(queued(2), queued(1))))
+    }
+
+    @Test
+    fun anAddedEpisodeChangesTheCarsQueue() {
+        assertEquals(false, CarActions.sameCarQueue(listOf(queued(1)), listOf(queued(1), queued(2))))
+    }
+
+    @Test
+    fun aNewCoverChangesTheCarsQueue() {
+        assertEquals(false, CarActions.sameCarQueue(listOf(queued(1)), listOf(queued(1, coverPath = "/covers/1.img"))))
     }
 }

@@ -23,6 +23,7 @@ import androidx.media3.session.MediaSession
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -66,7 +67,7 @@ class QueueRulesPlayer(
     init {
         scope.launch { queuePlayer.startingEpisodeId.collect { report(fromPlayer = false) } }
         scope.launch {
-            repository.queue.collect {
+            repository.queue.distinctUntilChanged(CarActions::sameCarQueue).collect {
                 queue = it
                 reportTimeline()
             }
