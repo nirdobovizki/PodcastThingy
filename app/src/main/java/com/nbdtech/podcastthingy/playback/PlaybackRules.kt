@@ -5,6 +5,15 @@ import java.util.Locale
 /** Why the Player shows an error in place of its controls. */
 enum class PlayerProblem { MISSING_FILE, CANT_PLAY }
 
+/** What the player does when the episode in it left the queue. */
+sealed interface PlayerUpdate {
+    /** Another episode goes into the player, and plays if [play]. */
+    data class Replace(val episodeId: Long, val play: Boolean) : PlayerUpdate
+
+    /** The queue is empty: the player stops and empties. */
+    data object Stop : PlayerUpdate
+}
+
 object PlaybackRules {
 
     /** The speed button cycles through these; the speed is global, not per podcast. */
@@ -50,5 +59,16 @@ object PlaybackRules {
         fileMissing -> PlayerProblem.MISSING_FILE
         playFailed -> PlayerProblem.CANT_PLAY
         else -> null
+    }
+
+    /**
+     * The episode in the player left the queue without finishing (deleted from the Queue, skipped with its podcast,
+     * marked played, unsubscribed): like Not interested, the queue's top takes its place, playing if it was [playing].
+     * Null while the loaded episode is still queued, or nothing is loaded.
+     */
+    fun afterQueueChange(loadedEpisodeId: Long?, queue: List<Long>, playing: Boolean): PlayerUpdate? {
+        if (loadedEpisodeId == null || loadedEpisodeId in queue) return null
+        val top = queue.firstOrNull() ?: return PlayerUpdate.Stop
+        return PlayerUpdate.Replace(top, playing)
     }
 }

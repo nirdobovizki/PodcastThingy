@@ -115,6 +115,30 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             app.repository.queue.collect { librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null) }
         }
+        // The episode in the player leaving the queue another way (deleted from the Queue, marked played,
+        // unsubscribed) works like Not interested: the queue's top takes its place.
+        scope.launch {
+            app.repository.queue.collect { queue ->
+                val update = PlaybackRules.afterQueueChange(
+                    player.currentMediaItem?.mediaId?.toLongOrNull(),
+                    queue.map { it.episode.id },
+                    // An episode that failed to play isn't playing, whatever it was asked to do.
+                    playing = player.playWhenReady && player.playerError == null,
+                )
+                when (update) {
+                    is PlayerUpdate.Replace -> if (update.play) {
+                        app.queuePlayer.play(player, update.episodeId)
+                    } else {
+                        app.queuePlayer.load(player, update.episodeId)
+                    }
+                    PlayerUpdate.Stop -> {
+                        player.stop()
+                        player.clearMediaItems()
+                    }
+                    null -> {}
+                }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session

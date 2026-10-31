@@ -69,4 +69,38 @@ class PlaybackRulesTest {
         assertEquals(PlayerProblem.MISSING_FILE, PlaybackRules.problem(fileMissing = true, playFailed = false))
         assertEquals(PlayerProblem.MISSING_FILE, PlaybackRules.problem(fileMissing = true, playFailed = true))
     }
+
+    @Test
+    fun nothingChangesWhileTheLoadedEpisodeIsQueued() {
+        assertEquals(null, PlaybackRules.afterQueueChange(loadedEpisodeId = 2, queue = listOf(1, 2), playing = true))
+    }
+
+    @Test
+    fun nothingChangesWithNothingLoaded() {
+        assertEquals(null, PlaybackRules.afterQueueChange(loadedEpisodeId = null, queue = listOf(1), playing = false))
+    }
+
+    @Test
+    fun aLoadedEpisodeThatLeftTheQueueIsReplacedByTheTopAndKeepsPlaying() {
+        assertEquals(
+            PlayerUpdate.Replace(episodeId = 3, play = true),
+            PlaybackRules.afterQueueChange(loadedEpisodeId = 2, queue = listOf(3, 1), playing = true),
+        )
+    }
+
+    @Test
+    fun aPausedLoadedEpisodeThatLeftTheQueueIsReplacedPaused() {
+        assertEquals(
+            PlayerUpdate.Replace(episodeId = 3, play = false),
+            PlaybackRules.afterQueueChange(loadedEpisodeId = 2, queue = listOf(3), playing = false),
+        )
+    }
+
+    @Test
+    fun theLastEpisodeLeavingTheQueueStopsThePlayer() {
+        assertEquals(
+            PlayerUpdate.Stop,
+            PlaybackRules.afterQueueChange(loadedEpisodeId = 2, queue = emptyList(), playing = true),
+        )
+    }
 }
