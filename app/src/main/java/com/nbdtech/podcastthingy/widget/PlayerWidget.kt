@@ -13,6 +13,7 @@ import com.nbdtech.podcastthingy.playback.PlaybackService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ExecutionException
 import kotlin.coroutines.resume
 
@@ -24,6 +25,9 @@ class PlayerWidget : AppWidgetProvider() {
         const val ACTION_PLAY_PAUSE = "com.nbdtech.podcastthingy.widget.PLAY_PAUSE"
         const val ACTION_PREVIOUS = "com.nbdtech.podcastthingy.widget.PREVIOUS"
         const val ACTION_NEXT = "com.nbdtech.podcastthingy.widget.NEXT"
+
+        // How long a button's broadcast may stay open: under the 10 s Android allows a receiver.
+        private const val MAX_BROADCAST_MILLIS = 9_000L
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -49,9 +53,12 @@ class PlayerWidget : AppWidgetProvider() {
         }
         val app = context.applicationContext as PodcastThingyApp
         val pending = goAsync()
+        // The broadcast ends when the action is done, or before Android's time limit while the action goes on:
+        // getting an episode not measured yet ready can take longer.
+        val work = app.appScope.launch { perform(app, action) }
         app.appScope.launch {
             try {
-                perform(app, action)
+                withTimeoutOrNull(MAX_BROADCAST_MILLIS) { work.join() }
             } finally {
                 pending.finish()
             }
