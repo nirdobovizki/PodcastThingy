@@ -50,6 +50,7 @@ class PlaybackConnection(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var positionJob: Job? = null
+    private val use = ControllerUse()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -58,6 +59,13 @@ class PlaybackConnection(
     }
 
     fun connect() {
+        if (use.start()) {
+            // Still connected, for an operation that went on while the app wasn't visible.
+            controller?.addListener(listener)
+            updateState()
+            startPositionUpdates()
+            return
+        }
         if (controllerFuture != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
@@ -83,6 +91,10 @@ class PlaybackConnection(
     fun disconnect() {
         positionJob?.cancel()
         controller?.removeListener(listener)
+        if (use.stop()) release()
+    }
+
+    private fun release() {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         controller = null
@@ -90,8 +102,7 @@ class PlaybackConnection(
 
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     fun play(episodeId: Long) {
-        val player = controller ?: return
-        scope.launch { queuePlayer.play(player, episodeId) }
+        launch { queuePlayer.play(it, episodeId) }
     }
 
     /** Pauses, or plays [episodeId] (the episode the Player shows). */
@@ -120,20 +131,17 @@ class PlaybackConnection(
 
     /** Next: [episodeId] stays queued, pushed down, and the next episode plays. */
     fun next(episodeId: Long) {
-        val player = controller ?: return
-        scope.launch { queuePlayer.next(player, episodeId) }
+        launch { queuePlayer.next(it, episodeId) }
     }
 
     /** Previous: the previously played episode comes back to the top and plays. */
     fun previous(episodeId: Long) {
-        val player = controller ?: return
-        scope.launch { queuePlayer.previous(player, episodeId) }
+        launch { queuePlayer.previous(it, episodeId) }
     }
 
     /** Not interested: [episodeId] is marked played, leaves the queue, and the next episode plays. */
     fun notInterested(episodeId: Long) {
-        val player = controller ?: return
-        scope.launch { queuePlayer.finish(player, episodeId) }
+        launch { queuePlayer.finish(it, episodeId) }
     }
 
     fun setSpeed(speed: Float) {
@@ -143,8 +151,21 @@ class PlaybackConnection(
 
     // Puts the episode in the player (paused, at its saved position) unless it's already there, then runs [action].
     private fun withLoaded(episodeId: Long, action: (Player) -> Unit) {
+        launch { player -> if (queuePlayer.load(player, episodeId)) action(player) }
+    }
+
+    // Runs [operation] on the controller, which stays connected until it ends even if the app stops meanwhile:
+    // loading an episode takes seconds, and a released controller would drop its play.
+    private fun launch(operation: suspend (Player) -> Unit) {
         val player = controller ?: return
-        scope.launch { if (queuePlayer.load(player, episodeId)) action(player) }
+        use.begin()
+        scope.launch {
+            try {
+                operation(player)
+            } finally {
+                if (use.end()) release()
+            }
+        }
     }
 
     private fun startPositionUpdates() {
