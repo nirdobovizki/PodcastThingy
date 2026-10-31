@@ -24,7 +24,6 @@ import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -191,16 +190,12 @@ class QueueRulesPlayer(
     }
 
     private fun next() {
-        scope.launch { currentEpisodeId()?.let { queuePlayer.next(player, it) } }
+        scope.launch { queuePlayer.nextFromSession(player) }
     }
 
     private fun previous() {
-        scope.launch { queuePlayer.previous(player, currentEpisodeId()) }
+        scope.launch { queuePlayer.previousFromSession(player) }
     }
-
-    // The loaded episode, else the one the Player shows.
-    private suspend fun currentEpisodeId(): Long? =
-        player.currentMediaItem?.mediaId?.toLongOrNull() ?: repository.playerEpisode.first()?.episode?.id
 
     // Paused from the notification, a headset or the car while an episode gets ready to play: it stays paused once
     // it's ready. Not the app's own pause, which stops the episode being replaced.

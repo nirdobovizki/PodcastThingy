@@ -146,11 +146,7 @@ class CarLibrary(
                 player.setPlaybackSpeed(speed)
                 playbackPrefs.setSpeed(speed)
             }
-            CarAction.NOT_INTERESTED -> scope.launch {
-                val episodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
-                    ?: repository.playerEpisode.first()?.episode?.id
-                if (episodeId != null) queuePlayer.finish(player, episodeId)
-            }
+            CarAction.NOT_INTERESTED -> scope.launch { queuePlayer.notInterestedFromSession(player) }
         }
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
