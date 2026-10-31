@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** An episode ready for the player: its media item and where to start. */
@@ -29,8 +27,9 @@ class QueuePlayer(
 ) {
 
     // One episode loads at a time: loading can take seconds (estimating the loudness), and a second request for the
-    // same episode meanwhile (Play tapped again) would load it again, jumping back to where it started.
-    private val loading = Mutex()
+    // same episode meanwhile (Play tapped again) would load it again, jumping back to where it started. A request for
+    // another episode stops the one getting ready, so it never plays.
+    private val loads = EpisodeLoads()
 
     private val mutableLoadingEpisodeId = MutableStateFlow<Long?>(null)
 
@@ -40,7 +39,7 @@ class QueuePlayer(
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
         // Not when another episode was chosen while this one was getting ready.
-        if (load(player, episodeId, recordHistory) && prefs.currentEpisodeId.first() == episodeId) player.play()
+        if (load(player, episodeId, recordHistory) && loads.isLatest(episodeId)) player.play()
     }
 
     /**
@@ -49,21 +48,26 @@ class QueuePlayer(
      * can't be played (it doesn't exist or isn't downloaded).
      */
     suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
-        if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
+        if (player.currentMediaItem?.mediaId == episodeId.toString()) {
+            // An episode getting ready meanwhile stops, and this one, still in the player, is the current one again.
+            loads.request(episodeId)
+            if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
+            return true
+        }
         // The episode being replaced stops at once; the new one gets ready in silence, with the spinner showing, even
         // while it waits for an earlier one to finish loading.
         player.pause()
         mutableLoadingEpisodeId.value = episodeId
         try {
-            return loading.withLock {
+            return loads.run(episodeId) {
                 // Loaded by an earlier request meanwhile.
-                if (player.currentMediaItem?.mediaId == episodeId.toString()) return true
+                if (player.currentMediaItem?.mediaId == episodeId.toString()) return@run true
                 val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
-                    ?: return false
+                    ?: return@run false
                 player.setMediaItem(playable.item, playable.positionMs)
                 player.prepare()
                 true
-            }
+            } ?: false
         } finally {
             // A newer request keeps its spinner.
             mutableLoadingEpisodeId.compareAndSet(episodeId, null)
