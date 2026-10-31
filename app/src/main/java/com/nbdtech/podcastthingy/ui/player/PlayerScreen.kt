@@ -51,6 +51,7 @@ import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.playback.Normalization
 import com.nbdtech.podcastthingy.playback.PlaybackRules
 import com.nbdtech.podcastthingy.playback.PlaybackState
+import com.nbdtech.podcastthingy.playback.PlayerProblem
 import com.nbdtech.podcastthingy.ui.common.CoverArt
 import com.nbdtech.podcastthingy.ui.common.coverModel
 import com.nbdtech.podcastthingy.ui.icons.AppIcons
@@ -108,6 +109,8 @@ fun PlayerScreen(
     val fileMissing = remember(filePath, playback.positionMs) { filePath != null && !File(filePath).exists() }
     val isPlaying = episode != null && playback.episodeId == episode.episode.id && playback.isPlaying
     LaunchedEffect(fileMissing, isPlaying) { if (fileMissing && isPlaying) onPause() }
+    val playFailed = episode != null && playback.episodeId == episode.episode.id && playback.playFailed
+    val problem = PlaybackRules.problem(fileMissing, playFailed)
 
     Column(modifier = Modifier.fillMaxSize()) {
         PlayerTopBar(queueCount, onOpenPodcasts, onDownloadNow, onOpenQueue, onOpenSettings)
@@ -135,7 +138,7 @@ fun PlayerScreen(
                         size = coverSize,
                         cornerRadius = 24.dp,
                         // Dimmed while the episode can't play.
-                        modifier = Modifier.alpha(if (fileMissing) MISSING_FILE_COVER_ALPHA else 1f),
+                        modifier = Modifier.alpha(if (problem != null) MISSING_FILE_COVER_ALPHA else 1f),
                     )
                     if (episode != null) {
                         TempGainBadge(
@@ -164,8 +167,8 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .padding(bottom = 96.dp),
             )
-        } else if (fileMissing) {
-            MissingFile(episode, onDownloadAgain, onNext)
+        } else if (problem != null) {
+            PlaybackProblem(episode, problem, onDownloadAgain, onNext)
         } else {
             PlayerControls(
                 episode,
@@ -309,10 +312,12 @@ private fun PlayerControls(
     }
 }
 
-// Shown instead of the controls when the episode's file is gone: what happened, then Download again and Next.
+// Shown instead of the controls when the episode can't play (its file is gone, or playing it failed): what happened,
+// then Download again and Next.
 @Composable
-private fun MissingFile(
+private fun PlaybackProblem(
     item: QueueEpisode,
+    problem: PlayerProblem,
     onDownloadAgain: (episodeId: Long) -> Unit,
     onNext: (episodeId: Long) -> Unit,
 ) {
@@ -330,13 +335,23 @@ private fun MissingFile(
             Icon(AppIcons.Warning, contentDescription = null, Modifier.size(22.dp), tint = colors.error)
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(
-                    stringResource(R.string.missing_file_title),
+                    stringResource(
+                        when (problem) {
+                            PlayerProblem.MISSING_FILE -> R.string.missing_file_title
+                            PlayerProblem.CANT_PLAY -> R.string.cant_play_title
+                        },
+                    ),
                     color = colors.onBackground,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    stringResource(R.string.missing_file_message),
+                    stringResource(
+                        when (problem) {
+                            PlayerProblem.MISSING_FILE -> R.string.missing_file_message
+                            PlayerProblem.CANT_PLAY -> R.string.cant_play_message
+                        },
+                    ),
                     color = MissingFileCardText,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,

@@ -26,6 +26,8 @@
     <string name="missing_file_title">Episode file not found</string>
     <string name="missing_file_message">It may have been deleted from the device. Download it again, or skip to the next episode.</string>
     <string name="download_again">Download again</string>
+    <string name="cant_play_title">Can\'t play this episode</string>
+    <string name="cant_play_message">The file may be damaged, or in a format this phone can\'t play. Download it again, or skip to the next episode.</string>
     <string name="now_playing">Now Playing</string>
     <string name="not_interested_episode">Not interested: %1$s</string>
     <string name="queue_removed">Removed “%1$s”</string>

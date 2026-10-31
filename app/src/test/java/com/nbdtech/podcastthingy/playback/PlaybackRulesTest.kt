@@ -53,4 +53,20 @@ class PlaybackRulesTest {
         assertEquals(26 * 60 * 1000L, PlaybackRules.remaining(positionMs = 60_000, durationMs = 27 * 60 * 1000L))
         assertEquals(0L, PlaybackRules.remaining(positionMs = 90_000, durationMs = 60_000))
     }
+
+    @Test
+    fun anEpisodeThatPlaysHasNoProblem() {
+        assertEquals(null, PlaybackRules.problem(fileMissing = false, playFailed = false))
+    }
+
+    @Test
+    fun aFailedPlayShowsCantPlay() {
+        assertEquals(PlayerProblem.CANT_PLAY, PlaybackRules.problem(fileMissing = false, playFailed = true))
+    }
+
+    @Test
+    fun aMissingFileShowsMissingFileEvenWhenPlayingFailed() {
+        assertEquals(PlayerProblem.MISSING_FILE, PlaybackRules.problem(fileMissing = true, playFailed = false))
+        assertEquals(PlayerProblem.MISSING_FILE, PlaybackRules.problem(fileMissing = true, playFailed = true))
+    }
 }

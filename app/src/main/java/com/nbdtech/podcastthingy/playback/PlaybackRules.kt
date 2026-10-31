@@ -2,6 +2,9 @@ package com.nbdtech.podcastthingy.playback
 
 import java.util.Locale
 
+/** Why the Player shows an error in place of its controls. */
+enum class PlayerProblem { MISSING_FILE, CANT_PLAY }
+
 object PlaybackRules {
 
     /** The speed button cycles through these; the speed is global, not per podcast. */
@@ -38,4 +41,14 @@ object PlaybackRules {
     }
 
     fun remaining(positionMs: Long, durationMs: Long): Long = maxOf(durationMs - positionMs, 0L)
+
+    /**
+     * The error the Player shows for its episode, or null when it can play. A missing file is the likelier cause when
+     * playing failed too, and its message says what to do.
+     */
+    fun problem(fileMissing: Boolean, playFailed: Boolean): PlayerProblem? = when {
+        fileMissing -> PlayerProblem.MISSING_FILE
+        playFailed -> PlayerProblem.CANT_PLAY
+        else -> null
+    }
 }

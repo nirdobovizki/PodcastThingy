@@ -52,6 +52,8 @@ class QueuePlayer(
             // An episode getting ready meanwhile stops, and this one, still in the player, is the current one again.
             loads.request(episodeId)
             if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
+            // Playing it failed (or it was stopped): it's tried again.
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
             return true
         }
         // The episode being replaced stops at once; the new one gets ready in silence, with the spinner showing, even

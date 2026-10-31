@@ -18,12 +18,16 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutionException
 
-/** What the player is doing. [episodeId] is null when no episode is loaded in the player. */
+/**
+ * What the player is doing. [episodeId] is null when no episode is loaded in the player. [playFailed] is whether the
+ * loaded episode couldn't be played (a damaged file, or audio the phone can't decode).
+ */
 data class PlaybackState(
     val episodeId: Long?,
     val isPlaying: Boolean,
     val positionMs: Long,
     val durationMs: Long,
+    val playFailed: Boolean,
     // TEMP gain badge: the loaded episode's loudness as the player service got it. Remove after testing step 13.
     val loudnessLufs: Double? = null,
 )
@@ -38,7 +42,8 @@ class PlaybackConnection(
     private companion object {
         const val POSITION_UPDATE_MILLIS = 500L
         const val MILLIS_PER_SECOND = 1000L
-        val NOTHING_LOADED = PlaybackState(episodeId = null, isPlaying = false, positionMs = 0, durationMs = 0)
+        val NOTHING_LOADED =
+            PlaybackState(episodeId = null, isPlaying = false, positionMs = 0, durationMs = 0, playFailed = false)
     }
 
     private val mutableState = MutableStateFlow(NOTHING_LOADED)
@@ -186,6 +191,7 @@ class PlaybackConnection(
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition,
             durationMs = if (duration == C.TIME_UNSET) 0 else duration,
+            playFailed = player.playerError != null,
             // TEMP gain badge.
             loudnessLufs = player.currentMediaItem?.mediaMetadata?.extras
                 ?.takeIf { it.containsKey(Normalization.LOUDNESS_EXTRA) }
