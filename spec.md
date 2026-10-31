@@ -42,7 +42,7 @@ Main screen. Available on both phone and Android Auto, with different control se
   - Speed (the default): skip backward, playback speed, skip forward, not interested.
   - Skip: skip backward, skip forward, not interested, playback speed.
 - Cover image, title/subtitle, and the progress/seek bar are natively supported by the Android Auto media template.
-- Playback speed has no native widget in Android Auto; it will be one custom action that cycles through preset speeds.
+- Playback speed has no native widget in Android Auto; it will be one custom action that cycles through preset speeds. Its icon shows the current speed ("1x", "1.5x", ...).
 
 **Playback behavior:**
 
@@ -91,6 +91,7 @@ Shows all downloaded episodes in playback order. Available on both phone and And
 **Android Auto constraints:**
 
 - The automatically-ordered list itself renders fine as a standard browsable list; tapping an item to jump to it is supported.
+- The queue view on the Android Auto playing screen shows the same whole queue, the current episode first; tapping an episode there plays it too.
 - No manual drag-to-reorder or swipe gestures — Android Auto list items only support tap-to-select plus, at most, one secondary action icon per row.
 - Visual richness is limited to icon + title + subtitle per row; there's no way to visually explain *why* an episode was reordered (e.g., pushed down for spacing or for being skipped) — Auto just shows the final order.
 

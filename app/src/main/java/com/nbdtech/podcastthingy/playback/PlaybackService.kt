@@ -105,7 +105,8 @@ class PlaybackService : MediaLibraryService() {
             coverUris,
             scope,
         )
-        val queueRulesPlayer = QueueRulesPlayer(this, player, app.queuePlayer, app.repository, scope)
+        val queueRulesPlayer =
+            QueueRulesPlayer(this, player, app.queuePlayer, app.repository, scope, library::sessionQueueItem)
         val librarySession = MediaLibrarySession.Builder(this, queueRulesPlayer, library)
             .setSessionActivity(openApp)
             .build()

@@ -169,4 +169,19 @@ class PlaybackRulesTest {
     fun withNothingGettingReadyThePlayerShowsAsItIs() {
         assertEquals(pausedReady, PlaybackRules.sessionPlayback(pausedReady, starting = false, placeholder = false))
     }
+
+    @Test
+    fun sessionQueueIsTheQueueWithTheLoadedEpisodeOnTop() {
+        assertEquals(listOf(1L, 2L, 3L), PlaybackRules.sessionQueue(loadedEpisodeId = 1, queue = listOf(1, 2, 3)))
+    }
+
+    @Test
+    fun aLoadedEpisodeLowerInTheQueueMovesToTheTop() {
+        assertEquals(listOf(2L, 1L, 3L), PlaybackRules.sessionQueue(loadedEpisodeId = 2, queue = listOf(1, 2, 3)))
+    }
+
+    @Test
+    fun aLoadedEpisodeNotQueuedIsStillOnTop() {
+        assertEquals(listOf(9L, 1L, 2L), PlaybackRules.sessionQueue(loadedEpisodeId = 9, queue = listOf(1, 2)))
+    }
 }

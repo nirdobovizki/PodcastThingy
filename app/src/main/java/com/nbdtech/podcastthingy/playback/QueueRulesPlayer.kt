@@ -3,6 +3,7 @@ package com.nbdtech.podcastthingy.playback
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
@@ -20,6 +21,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -28,7 +30,9 @@ import kotlinx.coroutines.launch
  * The player as the media session shows it: previous and next (from the car, the notification, the lock screen or a
  * headset) follow the Player's rules (step 9) instead of moving within a playlist, and are always offered. While an
  * episode gets ready to play it shows as buffering and about to play (see [PlaybackRules.sessionPlayback]), so the
- * playback service stays in the foreground.
+ * playback service stays in the foreground. Its playlist is the whole queue, which the car shows as its queue, though
+ * the player itself only ever holds the loaded episode: choosing another episode there plays it like choosing it on
+ * the phone.
  */
 @OptIn(UnstableApi::class)
 class QueueRulesPlayer(
@@ -37,6 +41,7 @@ class QueueRulesPlayer(
     private val queuePlayer: QueuePlayer,
     private val repository: PodcastRepository,
     private val scope: CoroutineScope,
+    private val queueItem: (QueueEpisode) -> MediaItem,
 ) : ForwardingPlayer(player) {
 
     private val queueCommands = listOf(
@@ -54,8 +59,18 @@ class QueueRulesPlayer(
     // The state last reported to the listeners.
     private var reported = playback()
 
+    // The queue, and the playlist last made from it.
+    private var queue: List<QueueEpisode> = emptyList()
+    private var queueTimeline: QueueTimeline? = null
+
     init {
         scope.launch { queuePlayer.startingEpisodeId.collect { report(fromPlayer = false) } }
+        scope.launch {
+            repository.queue.collect {
+                queue = it
+                reportTimeline()
+            }
+        }
     }
 
     /** Starts telling apart the app's own play and pause from everyone else's. */
@@ -115,6 +130,45 @@ class QueueRulesPlayer(
     override fun isCommandAvailable(@Player.Command command: Int): Boolean =
         command in queueCommands || super.isCommandAvailable(command)
 
+    /** The loaded episode, then the rest of the queue; empty while nothing is loaded. */
+    override fun getCurrentTimeline(): Timeline {
+        val loaded = super.getCurrentTimeline()
+        val loadedEpisodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
+        if (loaded.isEmpty || loadedEpisodeId == null) return loaded
+        val cached = queueTimeline
+        if (cached != null && cached.loaded === loaded && cached.queue === queue) return cached
+        val byId = queue.associateBy { it.episode.id }
+        val queued = PlaybackRules.sessionQueue(loadedEpisodeId, queue.map { it.episode.id })
+            .drop(1)
+            .mapNotNull { byId[it] }
+            .map(queueItem)
+        return QueueTimeline(loaded, queue, queued).also { queueTimeline = it }
+    }
+
+    override fun getMediaItemCount(): Int = currentTimeline.windowCount
+
+    override fun getMediaItemAt(index: Int): MediaItem = currentTimeline.getWindow(index, Timeline.Window()).mediaItem
+
+    // Choosing a queued episode in the car's queue plays it. The loaded episode is the playlist's first item.
+    override fun seekToDefaultPosition(mediaItemIndex: Int) {
+        if (!playQueued(mediaItemIndex)) super.seekToDefaultPosition(mediaItemIndex)
+    }
+
+    override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+        if (!playQueued(mediaItemIndex)) super.seekTo(mediaItemIndex, positionMs)
+    }
+
+    // False when the item is the loaded episode, or not in the playlist.
+    private fun playQueued(mediaItemIndex: Int): Boolean {
+        if (mediaItemIndex == 0) return false
+        val timeline = currentTimeline
+        if (mediaItemIndex !in 0 until timeline.windowCount) return false
+        val episodeId = timeline.getWindow(mediaItemIndex, Timeline.Window()).mediaItem.mediaId.toLongOrNull()
+            ?: return false
+        scope.launch { queuePlayer.play(player, episodeId) }
+        return true
+    }
+
     override fun seekToNext() {
         next()
     }
@@ -150,6 +204,18 @@ class QueueRulesPlayer(
         val controller = session.controllerForCurrentRequest ?: return
         if (controller.packageName != context.packageName || session.isMediaNotificationController(controller)) {
             queuePlayer.cancelStart()
+        }
+    }
+
+    // The queue changed: the listeners get the new playlist. The player's own changes come with its events.
+    private fun reportTimeline() {
+        if (super.getCurrentTimeline().isEmpty) return
+        val timeline = currentTimeline
+        val changed = Player.Events(FlagSet.Builder().add(EVENT_TIMELINE_CHANGED).build())
+        // A copy: a listener may remove itself.
+        for (listener in listeners.keys.toList()) {
+            listener.onTimelineChanged(timeline, TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+            listener.onEvents(this, changed)
         }
     }
 
@@ -205,8 +271,9 @@ class QueueRulesPlayer(
             report(fromPlayer = true)
         }
 
+        // The playlist is the queue, not the player's own.
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            listener.onTimelineChanged(timeline, reason)
+            listener.onTimelineChanged(currentTimeline, reason)
             report(fromPlayer = true)
         }
 
@@ -282,4 +349,66 @@ class QueueRulesPlayer(
 
         override fun onMetadata(metadata: Metadata) = listener.onMetadata(metadata)
     }
+}
+
+/**
+ * The session's playlist: [loaded], the player's own timeline with the loaded episode, then the [queued] episodes,
+ * which aren't in the player, so their duration isn't known. [queue] is what it was made from.
+ */
+@OptIn(UnstableApi::class)
+private class QueueTimeline(
+    val loaded: Timeline,
+    val queue: List<QueueEpisode>,
+    private val queued: List<MediaItem>,
+) : Timeline() {
+
+    private companion object {
+        // Periods of the queued episodes; the loaded episode's come from the player.
+        const val QUEUED_PERIOD_UID_PREFIX = "queued:"
+    }
+
+    override fun getWindowCount(): Int = 1 + queued.size
+
+    override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window {
+        if (windowIndex == 0) return loaded.getWindow(0, window, defaultPositionProjectionUs)
+        val periodIndex = loaded.periodCount + windowIndex - 1
+        return window.set(
+            periodUid(windowIndex - 1),
+            queued[windowIndex - 1],
+            null,
+            C.TIME_UNSET,
+            C.TIME_UNSET,
+            C.TIME_UNSET,
+            false,
+            false,
+            null,
+            0,
+            C.TIME_UNSET,
+            periodIndex,
+            periodIndex,
+            0,
+        )
+    }
+
+    override fun getPeriodCount(): Int = loaded.periodCount + queued.size
+
+    override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period {
+        if (periodIndex < loaded.periodCount) return loaded.getPeriod(periodIndex, period, setIds)
+        val queuedIndex = periodIndex - loaded.periodCount
+        val uid = periodUid(queuedIndex)
+        return period.set(uid, uid, queuedIndex + 1, C.TIME_UNSET, 0)
+    }
+
+    override fun getIndexOfPeriod(uid: Any): Int {
+        val index = loaded.getIndexOfPeriod(uid)
+        if (index != C.INDEX_UNSET) return index
+        val queuedIndex = queued.indices.firstOrNull { periodUid(it) == uid } ?: return C.INDEX_UNSET
+        return loaded.periodCount + queuedIndex
+    }
+
+    override fun getUidOfPeriod(periodIndex: Int): Any =
+        if (periodIndex < loaded.periodCount) loaded.getUidOfPeriod(periodIndex)
+        else periodUid(periodIndex - loaded.periodCount)
+
+    private fun periodUid(queuedIndex: Int): String = QUEUED_PERIOD_UID_PREFIX + queued[queuedIndex].mediaId
 }

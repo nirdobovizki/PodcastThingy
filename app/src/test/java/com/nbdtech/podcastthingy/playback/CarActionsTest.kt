@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.settings.AndroidAutoPriority
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -48,5 +49,24 @@ class CarActionsTest {
         assertEquals(true, CarActions.isCar("com.google.android.projection.gearhead"))
         assertEquals(false, CarActions.isCar("com.nbdtech.podcastthingy"))
         assertEquals(false, CarActions.isCar("com.android.systemui"))
+    }
+
+    @Test
+    fun everySpeedHasItsOwnIcon() {
+        assertEquals(
+            listOf(
+                R.drawable.ic_car_speed_1x,
+                R.drawable.ic_car_speed_1_5x,
+                R.drawable.ic_car_speed_2x,
+                R.drawable.ic_car_speed_2_5x,
+                R.drawable.ic_car_speed_3x,
+            ),
+            PlaybackRules.SPEEDS.map { CarActions.speedIcon(it) },
+        )
+    }
+
+    @Test
+    fun aSpeedNotInTheListHasNoIcon() {
+        assertEquals(null, CarActions.speedIcon(1.25f))
     }
 }

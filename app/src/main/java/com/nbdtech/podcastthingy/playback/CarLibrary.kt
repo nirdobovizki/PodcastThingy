@@ -163,7 +163,7 @@ class CarLibrary(
                     .setDisplayName(context.getString(R.string.skip_back, settings.skipBackSeconds))
                 CarAction.SKIP_FORWARD -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
                     .setDisplayName(context.getString(R.string.skip_forward, settings.skipForwardSeconds))
-                CarAction.SPEED -> CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
+                CarAction.SPEED -> speedButton(speed)
                     .setDisplayName(context.getString(R.string.playback_speed, PlaybackRules.speedLabel(speed)))
                 CarAction.NOT_INTERESTED -> CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setCustomIconResId(R.drawable.ic_car_not_interested)
@@ -171,6 +171,11 @@ class CarLibrary(
             }
             builder.setSessionCommand(commands.getValue(action)).setSlots(CommandButton.SLOT_OVERFLOW).build()
         }
+
+    private fun speedButton(speed: Float): CommandButton.Builder {
+        val icon = CarActions.speedIcon(speed) ?: return CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
+        return CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(icon)
+    }
 
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
@@ -264,6 +269,9 @@ class CarLibrary(
                 .build(),
         )
         .build()
+
+    /** A row of the session's playlist, which the car shows as its queue: like a row of the Queue list. */
+    fun sessionQueueItem(item: QueueEpisode): MediaItem = episodeItem(item, CarActions.ANDROID_AUTO_PACKAGE)
 
     // A queue row in the car: cover, episode and podcast.
     private fun episodeItem(item: QueueEpisode, packageName: String): MediaItem {

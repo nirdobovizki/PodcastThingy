@@ -84,6 +84,13 @@ object PlaybackRules {
         loading || (playWhenReady && hasEpisode)
 
     /**
+     * The episodes the media session lists as its playlist, which the car shows as its queue: the loaded episode
+     * first, as the Player shows it, then the rest of the queue in order.
+     */
+    fun sessionQueue(loadedEpisodeId: Long, queue: List<Long>): List<Long> =
+        listOf(loadedEpisodeId) + queue.filter { it != loadedEpisodeId }
+
+    /**
      * What the media session reports for [player]. While an episode gets ready to play ([starting]), it's buffering
      * and about to play, so Media3 keeps the playback service in the foreground: the app may be in the background by
      * the time it plays, when Android no longer lets it start a foreground service. An episode shown in the player

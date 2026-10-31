@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.settings.AndroidAutoPriority
 
 /** The Player's extra buttons, which Android Auto shows as custom actions. */
@@ -8,7 +9,7 @@ enum class CarAction { SKIP_BACK, SPEED, SKIP_FORWARD, NOT_INTERESTED }
 object CarActions {
 
     /** Android Auto, on the phone; the Desktop Head Unit connects through it too. */
-    private const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
+    const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
 
     /** How long after the car connects a play request from it counts as the car resuming on its own. */
     private const val CONNECT_PLAY_WINDOW_MILLIS = 5_000L
@@ -22,6 +23,19 @@ object CarActions {
             listOf(CarAction.SKIP_BACK, CarAction.SPEED, CarAction.SKIP_FORWARD, CarAction.NOT_INTERESTED)
         AndroidAutoPriority.SKIP ->
             listOf(CarAction.SKIP_BACK, CarAction.SKIP_FORWARD, CarAction.NOT_INTERESTED, CarAction.SPEED)
+    }
+
+    /**
+     * The Speed action's icon, which shows the current speed ("1.5x"), or null for a speed not in the list (one
+     * saved before the list changed); that one gets the standard speed icon.
+     */
+    fun speedIcon(speed: Float): Int? = when (speed) {
+        1f -> R.drawable.ic_car_speed_1x
+        1.5f -> R.drawable.ic_car_speed_1_5x
+        2f -> R.drawable.ic_car_speed_2x
+        2.5f -> R.drawable.ic_car_speed_2_5x
+        3f -> R.drawable.ic_car_speed_3x
+        else -> null
     }
 
     /** Whether a controller connecting to the playback service is the car. */
