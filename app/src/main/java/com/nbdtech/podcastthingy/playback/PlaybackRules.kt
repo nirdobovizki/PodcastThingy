@@ -18,6 +18,18 @@ sealed interface PlayerUpdate {
 /** Which cover the media session sends as an image with the episode. */
 enum class SessionCover { APP_COVER, EMBEDDED_COVER, NONE }
 
+/** What choosing an item in the media session's playlist (the car's queue) does. */
+enum class PlaylistChoice {
+    /** The loaded episode, the playlist's first item: it plays from where it is, not from its start. */
+    PLAY_LOADED,
+
+    /** A queued episode: it plays like choosing it on the phone. */
+    PLAY_QUEUED,
+
+    /** Not in the playlist: left to the player. */
+    NONE,
+}
+
 /** The playback state of a player, as the media session reports it. */
 data class SessionPlayback(val playWhenReady: Boolean, @Player.State val playbackState: Int, val isPlaying: Boolean)
 
@@ -92,6 +104,17 @@ object PlaybackRules {
      */
     fun sessionQueue(loadedEpisodeId: Long, queue: List<Long>): List<Long> =
         listOf(loadedEpisodeId) + queue.filter { it != loadedEpisodeId }
+
+    /**
+     * What choosing the item at [mediaItemIndex] in the media session's playlist of [playlistSize] items does (spec:
+     * Queue, Android Auto: tapping an episode in the car's queue plays it). The car asks to play the chosen item from
+     * its default position, which for the loaded episode would be its start.
+     */
+    fun playlistChoice(mediaItemIndex: Int, playlistSize: Int): PlaylistChoice = when {
+        mediaItemIndex !in 0 until playlistSize -> PlaylistChoice.NONE
+        mediaItemIndex == 0 -> PlaylistChoice.PLAY_LOADED
+        else -> PlaylistChoice.PLAY_QUEUED
+    }
 
     /**
      * The cover the media session sends as an image: the app's own, the one the car also loads from the link it

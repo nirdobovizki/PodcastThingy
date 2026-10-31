@@ -150,21 +150,25 @@ class QueueRulesPlayer(
 
     override fun getMediaItemAt(index: Int): MediaItem = currentTimeline.getWindow(index, Timeline.Window()).mediaItem
 
-    // Choosing a queued episode in the car's queue plays it. The loaded episode is the playlist's first item.
+    // Choosing an episode in the car's queue plays it. The loaded episode is the playlist's first item: it plays from
+    // where it is, instead of going back to its start.
     override fun seekToDefaultPosition(mediaItemIndex: Int) {
-        if (!playQueued(mediaItemIndex)) super.seekToDefaultPosition(mediaItemIndex)
+        when (PlaybackRules.playlistChoice(mediaItemIndex, mediaItemCount)) {
+            PlaylistChoice.PLAY_LOADED -> play()
+            PlaylistChoice.PLAY_QUEUED -> if (!playQueued(mediaItemIndex)) super.seekToDefaultPosition(mediaItemIndex)
+            PlaylistChoice.NONE -> super.seekToDefaultPosition(mediaItemIndex)
+        }
     }
 
+    // A position in the loaded episode is sought there.
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
-        if (!playQueued(mediaItemIndex)) super.seekTo(mediaItemIndex, positionMs)
+        val queued = PlaybackRules.playlistChoice(mediaItemIndex, mediaItemCount) == PlaylistChoice.PLAY_QUEUED
+        if (!queued || !playQueued(mediaItemIndex)) super.seekTo(mediaItemIndex, positionMs)
     }
 
-    // False when the item is the loaded episode, or not in the playlist.
+    // A queued episode in the playlist; false when the item isn't an episode.
     private fun playQueued(mediaItemIndex: Int): Boolean {
-        if (mediaItemIndex == 0) return false
-        val timeline = currentTimeline
-        if (mediaItemIndex !in 0 until timeline.windowCount) return false
-        val episodeId = timeline.getWindow(mediaItemIndex, Timeline.Window()).mediaItem.mediaId.toLongOrNull()
+        val episodeId = currentTimeline.getWindow(mediaItemIndex, Timeline.Window()).mediaItem.mediaId.toLongOrNull()
             ?: return false
         scope.launch { queuePlayer.play(player, episodeId) }
         return true

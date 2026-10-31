@@ -186,6 +186,22 @@ class PlaybackRulesTest {
     }
 
     @Test
+    fun choosingTheLoadedEpisodeInTheCarsQueuePlaysItFromWhereItIs() {
+        assertEquals(PlaylistChoice.PLAY_LOADED, PlaybackRules.playlistChoice(mediaItemIndex = 0, playlistSize = 3))
+    }
+
+    @Test
+    fun choosingAQueuedEpisodeInTheCarsQueuePlaysIt() {
+        assertEquals(PlaylistChoice.PLAY_QUEUED, PlaybackRules.playlistChoice(mediaItemIndex = 2, playlistSize = 3))
+    }
+
+    @Test
+    fun anItemNotInThePlaylistIsLeftToThePlayer() {
+        assertEquals(PlaylistChoice.NONE, PlaybackRules.playlistChoice(mediaItemIndex = 3, playlistSize = 3))
+        assertEquals(PlaylistChoice.NONE, PlaybackRules.playlistChoice(mediaItemIndex = 0, playlistSize = 0))
+    }
+
+    @Test
     fun theSessionSendsTheAppsCoverOverOneEmbeddedInTheFile() {
         assertEquals(SessionCover.APP_COVER, PlaybackRules.sessionCover(hasAppCover = true, hasEmbeddedCover = true))
         assertEquals(SessionCover.APP_COVER, PlaybackRules.sessionCover(hasAppCover = true, hasEmbeddedCover = false))
