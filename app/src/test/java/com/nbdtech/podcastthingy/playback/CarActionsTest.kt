@@ -27,23 +27,68 @@ class CarActionsTest {
 
     @Test
     fun withAutoPlayOffTheCarsOwnPlayRightAfterConnectingIsIgnored() {
-        assertEquals(true, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 1_000, isPlaying = false))
+        assertEquals(
+            true,
+            CarActions.ignorePlay(
+                autoPlay = false,
+                millisSinceConnected = 1_000,
+                isPlaying = false,
+                ignoredBefore = false,
+            ),
+        )
     }
 
     @Test
     fun withAutoPlayOnTheCarMayPlay() {
-        assertEquals(false, CarActions.ignorePlay(autoPlay = true, millisSinceConnected = 1_000, isPlaying = false))
+        assertEquals(
+            false,
+            CarActions.ignorePlay(
+                autoPlay = true,
+                millisSinceConnected = 1_000,
+                isPlaying = false,
+                ignoredBefore = false,
+            ),
+        )
     }
 
     @Test
     fun laterPlayRequestsFromTheCarAreTheDriversOwn() {
-        assertEquals(false, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 10_000, isPlaying = false))
+        assertEquals(
+            false,
+            CarActions.ignorePlay(
+                autoPlay = false,
+                millisSinceConnected = 10_000,
+                isPlaying = false,
+                ignoredBefore = false,
+            ),
+        )
     }
 
     @Test
     fun pausingRightAfterConnectingIsNeverIgnored() {
         // Play/pause while playing pauses.
-        assertEquals(false, CarActions.ignorePlay(autoPlay = false, millisSinceConnected = 1_000, isPlaying = true))
+        assertEquals(
+            false,
+            CarActions.ignorePlay(
+                autoPlay = false,
+                millisSinceConnected = 1_000,
+                isPlaying = true,
+                ignoredBefore = false,
+            ),
+        )
+    }
+
+    @Test
+    fun theDriversPlayRightAfterTheCarsOwnIsNotIgnored() {
+        assertEquals(
+            false,
+            CarActions.ignorePlay(
+                autoPlay = false,
+                millisSinceConnected = 3_000,
+                isPlaying = false,
+                ignoredBefore = true,
+            ),
+        )
     }
 
     @Test
@@ -53,7 +98,8 @@ class CarActionsTest {
 
     @Test
     fun anotherControllerFromTheConnectedCarIsNotTheCarConnecting() {
-        // Android Auto browses and controls through separate connections, and an idle one reconnects on its next command.
+        // Android Auto browses and controls through separate connections, and an idle one reconnects on its next
+        // command.
         assertEquals(false, CarActions.carConnecting(otherCarControllers = 1, millisSinceCarLeft = null))
     }
 

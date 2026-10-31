@@ -63,8 +63,10 @@ class CarLibrary(
     private var buttons: List<CommandButton> = emptyList()
     private var settings = AppSettings()
 
-    // When the car last connected, for telling its own resume request from the driver's.
+    // When the car last connected, and whether its resume request since then was ignored, for telling its own resume
+    // request from the driver's.
     private var carConnectedAt = 0L
+    private var carPlayIgnored = false
 
     // The car's connections now, and when one last ended, for telling the car connecting from it reconnecting.
     private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
@@ -109,6 +111,7 @@ class CarLibrary(
         val now = SystemClock.elapsedRealtime()
         if (!CarActions.carConnecting(otherCarControllers, carLeftAt?.let { now - it })) return
         carConnectedAt = now
+        carPlayIgnored = false
         scope.launch {
             val episodeId = repository.playerEpisode.first()?.episode?.id ?: return@launch
             if (!queuePlayer.load(player, episodeId, recordHistory = false)) return@launch
@@ -133,7 +136,9 @@ class CarLibrary(
                 settings.autoPlayOnAndroidAuto,
                 SystemClock.elapsedRealtime() - carConnectedAt,
                 player.isPlaying,
+                carPlayIgnored,
             )
+        if (ignore) carPlayIgnored = true
         return if (ignore) SessionError.ERROR_NOT_SUPPORTED else SessionResult.RESULT_SUCCESS
     }
 

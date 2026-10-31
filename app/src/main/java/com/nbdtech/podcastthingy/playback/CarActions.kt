@@ -85,9 +85,9 @@ object CarActions {
 
     /**
      * With Auto-play on Android Auto off, the app opens paused when the car connects (spec), even if the car itself
-     * asks to resume playing: a play request from the car this soon after it connected is ignored. A pause, or a
-     * play the driver asks for later, goes through.
+     * asks to resume playing: its first play request this soon after it connected is ignored. A pause, a play the
+     * driver asks for later, or another play right after the ignored one (the driver's), goes through.
      */
-    fun ignorePlay(autoPlay: Boolean, millisSinceConnected: Long, isPlaying: Boolean): Boolean =
-        !autoPlay && !isPlaying && millisSinceConnected < CONNECT_PLAY_WINDOW_MILLIS
+    fun ignorePlay(autoPlay: Boolean, millisSinceConnected: Long, isPlaying: Boolean, ignoredBefore: Boolean): Boolean =
+        !autoPlay && !isPlaying && !ignoredBefore && millisSinceConnected < CONNECT_PLAY_WINDOW_MILLIS
 }
