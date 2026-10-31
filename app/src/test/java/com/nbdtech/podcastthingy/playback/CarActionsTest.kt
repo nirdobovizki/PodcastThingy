@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.car.app.connection.CarConnection
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.EpisodeEntity
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
@@ -111,6 +112,27 @@ class CarActionsTest {
     @Test
     fun theCarConnectingAgainLaterIsTheCarConnecting() {
         assertEquals(true, CarActions.carConnecting(otherCarControllers = 0, millisSinceCarLeft = 120_000))
+    }
+
+    @Test
+    fun androidAutoDisconnectingIsTheCarLeaving() {
+        assertEquals(
+            true,
+            CarActions.carLeft(CarConnection.CONNECTION_TYPE_PROJECTION, CarConnection.CONNECTION_TYPE_NOT_CONNECTED),
+        )
+    }
+
+    @Test
+    fun androidAutoConnectingIsNotTheCarLeaving() {
+        assertEquals(
+            false,
+            CarActions.carLeft(CarConnection.CONNECTION_TYPE_NOT_CONNECTED, CarConnection.CONNECTION_TYPE_PROJECTION),
+        )
+    }
+
+    @Test
+    fun noCarWhenTheServiceStartsIsNotTheCarLeaving() {
+        assertEquals(false, CarActions.carLeft(previousType = null, type = CarConnection.CONNECTION_TYPE_NOT_CONNECTED))
     }
 
     @Test

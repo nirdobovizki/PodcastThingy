@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.car.app.connection.CarConnection
 import com.nbdtech.podcastthingy.R
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
 import com.nbdtech.podcastthingy.data.settings.AndroidAutoPriority
@@ -79,6 +80,13 @@ object CarActions {
      */
     fun carConnecting(otherCarControllers: Int, millisSinceCarLeft: Long?): Boolean =
         otherCarControllers == 0 && (millisSinceCarLeft == null || millisSinceCarLeft >= RECONNECT_WINDOW_MILLIS)
+
+    /**
+     * Whether the phone left the car: Android Auto's connection [type] (a [CarConnection] type) changed from
+     * connected to not connected. [previousType] is null for the first one, which the service gets when it starts.
+     */
+    fun carLeft(previousType: Int?, type: Int): Boolean =
+        previousType == CarConnection.CONNECTION_TYPE_PROJECTION && type == CarConnection.CONNECTION_TYPE_NOT_CONNECTED
 
     /** Whether a controller connecting to the playback service is the car. */
     fun isCar(packageName: String): Boolean = packageName == ANDROID_AUTO_PACKAGE

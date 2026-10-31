@@ -3,6 +3,9 @@ package com.nbdtech.podcastthingy.playback
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.annotation.OptIn
+import androidx.car.app.connection.CarConnection
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -43,6 +46,11 @@ class PlaybackService : MediaLibraryService() {
     private var savePositionJob: Job? = null
     private val normalizer = NormalizingAudioProcessor()
     private var normalizeVolume = false
+
+    // Android Auto's connection, observed while the service runs, and the type it last reported.
+    private var carConnection: LiveData<Int>? = null
+    private var carConnectionObserver: Observer<Int>? = null
+    private var carConnectionType: Int? = null
 
     // Adding the normalizer to the player's audio pipeline uses Media3's unstable API.
     @OptIn(UnstableApi::class)
@@ -139,6 +147,19 @@ class PlaybackService : MediaLibraryService() {
                 librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null)
             }
         }
+        // Leaving the car pauses playback, so it doesn't go on from the phone's speaker; an episode getting ready to
+        // play stays paused too.
+        val connection = CarConnection(this).type
+        val observer = Observer<Int> { type ->
+            if (CarActions.carLeft(carConnectionType, type)) {
+                app.queuePlayer.cancelStart()
+                player.pause()
+            }
+            carConnectionType = type
+        }
+        connection.observeForever(observer)
+        carConnection = connection
+        carConnectionObserver = observer
         // The episode in the player leaving the queue another way (deleted from the Queue, marked played,
         // unsubscribed) works like Not interested: the queue's top takes its place.
         scope.launch {
@@ -177,6 +198,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        carConnectionObserver?.let { observer -> carConnection?.removeObserver(observer) }
         session?.let { session ->
             savePosition(session.player)
             session.player.release()
