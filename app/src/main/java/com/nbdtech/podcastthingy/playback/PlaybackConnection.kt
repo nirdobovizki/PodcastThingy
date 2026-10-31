@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ExecutionException
+import kotlin.coroutines.resume
 
 /**
  * What the player is doing. [episodeId] is null when no episode is loaded in the player. [playFailed] is whether the
@@ -56,6 +58,7 @@ class PlaybackConnection(
     private var controller: MediaController? = null
     private var positionJob: Job? = null
     private val use = ControllerUse()
+    private var visible = false
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -64,6 +67,7 @@ class PlaybackConnection(
     }
 
     fun connect() {
+        visible = true
         if (use.start()) {
             // Still connected, for an operation that went on while the app wasn't visible.
             controller?.addListener(listener)
@@ -84,9 +88,12 @@ class PlaybackConnection(
                 }
                 if (connected != null && controllerFuture == future) {
                     controller = connected
-                    connected.addListener(listener)
-                    updateState()
-                    startPositionUpdates()
+                    // Not while it only connected for an operation tapped just before the app stopped.
+                    if (visible) {
+                        connected.addListener(listener)
+                        updateState()
+                        startPositionUpdates()
+                    }
                 }
             },
             ContextCompat.getMainExecutor(context),
@@ -94,6 +101,7 @@ class PlaybackConnection(
     }
 
     fun disconnect() {
+        visible = false
         positionJob?.cancel()
         controller?.removeListener(listener)
         if (use.stop()) release()
@@ -112,8 +120,9 @@ class PlaybackConnection(
 
     /** Pauses, or plays [episodeId] (the episode the Player shows). */
     fun playPause(episodeId: Long) {
-        val player = controller ?: return
-        if (player.isPlaying) player.pause() else play(episodeId)
+        // Not connected yet: nothing can be playing, and Play waits for the connection.
+        val player = controller
+        if (player != null && player.isPlaying) player.pause() else play(episodeId)
     }
 
     fun pause() {
@@ -160,18 +169,36 @@ class PlaybackConnection(
     }
 
     // Runs [operation] on the controller, which stays connected until it ends even if the app stops meanwhile:
-    // loading an episode takes seconds, and a released controller would drop its play.
+    // loading an episode takes seconds, and a released controller would drop its play. A tap right after the app
+    // opens waits for the controller to connect instead of being lost.
     private fun launch(operation: suspend (Player) -> Unit) {
-        val player = controller ?: return
+        val future = controllerFuture ?: return
         use.begin()
         scope.launch {
             try {
-                operation(player)
+                val player = controller ?: awaitController(future)
+                if (player != null) operation(player)
             } finally {
                 if (use.end()) release()
             }
         }
     }
+
+    // The controller once it's connected, or null when it couldn't connect.
+    private suspend fun awaitController(future: ListenableFuture<MediaController>): MediaController? =
+        suspendCancellableCoroutine { continuation ->
+            future.addListener(
+                {
+                    val connected = try {
+                        future.get()
+                    } catch (e: ExecutionException) {
+                        null
+                    }
+                    continuation.resume(connected)
+                },
+                ContextCompat.getMainExecutor(context),
+            )
+        }
 
     private fun startPositionUpdates() {
         positionJob?.cancel()

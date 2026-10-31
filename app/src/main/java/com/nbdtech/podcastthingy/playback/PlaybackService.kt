@@ -17,7 +17,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -54,7 +53,8 @@ class PlaybackService : MediaLibraryService() {
             .setSeekBackIncrementMs(SEEK_BACK_MILLIS)
             .setSeekForwardIncrementMs(SEEK_FORWARD_MILLIS)
             .build()
-        scope.launch { player.setPlaybackSpeed(app.playbackPrefs.speed.first()) }
+        // Follows the saved speed, which also changes without the player (restoring a backup).
+        scope.launch { app.playbackPrefs.speed.collect { player.setPlaybackSpeed(it) } }
         scope.launch {
             app.settingsPrefs.settings.collect { settings ->
                 normalizeVolume = settings.normalizeVolume
