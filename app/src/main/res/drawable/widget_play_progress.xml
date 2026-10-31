@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget's play button progress: a thin accent border all around, and a thick accent arc for the part played,
-     starting at the top (the rotation) and going clockwise. Both rings end at the button's 24dp edge. -->
+<!-- The widget's play button progress: a thin off-white border at the button's 24dp edge, and a thick accent arc for
+     the part played, starting at the top (the rotation) and going clockwise. The arc is centered on the border
+     (both at 23.25dp) and reaches 26.25dp, inside the 54dp frame. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape
@@ -8,7 +9,7 @@
             android:shape="ring"
             android:thickness="1.5dp"
             android:useLevel="false">
-            <solid android:color="#FFFF6B35" />
+            <solid android:color="#FFF5F5F2" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
@@ -18,9 +19,9 @@
             android:pivotY="50%"
             android:toDegrees="270">
             <shape
-                android:innerRadius="20dp"
+                android:innerRadius="20.25dp"
                 android:shape="ring"
-                android:thickness="4dp"
+                android:thickness="6dp"
                 android:useLevel="true">
                 <solid android:color="#FFFF6B35" />
             </shape>

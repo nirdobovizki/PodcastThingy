@@ -65,7 +65,8 @@ fun EpisodeListScreen(
         if (podcast != null) {
             Header(podcast, episodes)
         }
-        HorizontalDivider(color = colors.surfaceVariant)
+        // A visible gray line, unlike the faint dividers between the rows.
+        HorizontalDivider(color = colors.outline)
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(episodes, key = { it.id }) { episode ->
                 EpisodeRow(

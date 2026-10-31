@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +78,19 @@ fun QueueScreen(
     val scope = rememberCoroutineScope()
     val removedMessage = stringResource(R.string.queue_removed)
     val undoLabel = stringResource(R.string.undo)
+    val remove: (QueueEpisode) -> Unit = { item ->
+        onRemove(item.episode.id)
+        // Only the latest removal can be undone.
+        snackbarHostState.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = removedMessage.format(item.episode.title),
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) onUndoRemove(item.episode.id)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.queue), onBack = onBack) {
@@ -89,26 +102,24 @@ fun QueueScreen(
             if (queue.isEmpty()) {
                 EmptyQueue(settings, onDownloadNow)
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(queue, key = { _, item -> item.episode.id }) { index, item ->
-                        QueueRow(
-                            item = item,
-                            nowPlaying = index == 0,
-                            onClick = { onPlay(item.episode.id) },
-                            onRemove = {
-                                onRemove(item.episode.id)
-                                // Only the latest removal can be undone.
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = removedMessage.format(item.episode.title),
-                                        actionLabel = undoLabel,
-                                        duration = SnackbarDuration.Short,
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) onUndoRemove(item.episode.id)
-                                }
-                            },
-                        )
+                // The now-playing row stays in place; only the episodes after it scroll.
+                Column(modifier = Modifier.fillMaxSize()) {
+                    val nowPlaying = queue.first()
+                    QueueRow(
+                        item = nowPlaying,
+                        nowPlaying = true,
+                        onClick = { onPlay(nowPlaying.episode.id) },
+                        onRemove = { remove(nowPlaying) },
+                    )
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(queue.drop(1), key = { it.episode.id }) { item ->
+                            QueueRow(
+                                item = item,
+                                nowPlaying = false,
+                                onClick = { onPlay(item.episode.id) },
+                                onRemove = { remove(item) },
+                            )
+                        }
                     }
                 }
             }

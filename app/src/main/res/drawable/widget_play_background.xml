@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The black circle behind the widget's play/pause button; the progress ring draws over its edge. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#FF000000" />
-</shape>
+<!-- The 48dp black circle behind the widget's play/pause button, inset in its 54dp frame so the thick progress ring
+     has room to draw centered on the circle's edge. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3dp">
+    <shape android:shape="oval">
+        <solid android:color="#FF000000" />
+    </shape>
+</inset>
