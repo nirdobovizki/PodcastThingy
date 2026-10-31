@@ -15,6 +15,9 @@ object CarActions {
     /** How long after the car connects a play request from it counts as the car resuming on its own. */
     private const val CONNECT_PLAY_WINDOW_MILLIS = 5_000L
 
+    /** How soon after the car's last connection ended a new one counts as the car reconnecting, not connecting. */
+    private const val RECONNECT_WINDOW_MILLIS = 30_000L
+
     /**
      * The custom actions in the order the Android Auto priority setting gives them; some head units show only the
      * first 3 (spec: Player, Android Auto constraints).
@@ -57,6 +60,15 @@ object CarActions {
         item.podcastTitle,
         listOf(item.episode.coverPath, item.podcastCoverPath, item.podcastArtworkUrl),
     )
+
+    /**
+     * Whether a controller from the car connecting is the car connecting (spec: Android Auto: Auto-play on Android
+     * Auto applies then). Android Auto browses and controls through separate connections, and one that was idle for a
+     * while reconnects on its next command, so it isn't while [otherCarControllers] from the car are connected, or
+     * when the last one left [millisSinceCarLeft] ago, within a moment (null when none has left yet).
+     */
+    fun carConnecting(otherCarControllers: Int, millisSinceCarLeft: Long?): Boolean =
+        otherCarControllers == 0 && (millisSinceCarLeft == null || millisSinceCarLeft >= RECONNECT_WINDOW_MILLIS)
 
     /** Whether a controller connecting to the playback service is the car. */
     fun isCar(packageName: String): Boolean = packageName == ANDROID_AUTO_PACKAGE

@@ -47,6 +47,27 @@ class CarActionsTest {
     }
 
     @Test
+    fun theFirstControllerFromTheCarIsTheCarConnecting() {
+        assertEquals(true, CarActions.carConnecting(otherCarControllers = 0, millisSinceCarLeft = null))
+    }
+
+    @Test
+    fun anotherControllerFromTheConnectedCarIsNotTheCarConnecting() {
+        // Android Auto browses and controls through separate connections, and an idle one reconnects on its next command.
+        assertEquals(false, CarActions.carConnecting(otherCarControllers = 1, millisSinceCarLeft = null))
+    }
+
+    @Test
+    fun theCarReconnectingRightAfterItLeftIsNotTheCarConnecting() {
+        assertEquals(false, CarActions.carConnecting(otherCarControllers = 0, millisSinceCarLeft = 2_000))
+    }
+
+    @Test
+    fun theCarConnectingAgainLaterIsTheCarConnecting() {
+        assertEquals(true, CarActions.carConnecting(otherCarControllers = 0, millisSinceCarLeft = 120_000))
+    }
+
+    @Test
     fun theCarIsAndroidAuto() {
         assertEquals(true, CarActions.isCar("com.google.android.projection.gearhead"))
         assertEquals(false, CarActions.isCar("com.nbdtech.podcastthingy"))

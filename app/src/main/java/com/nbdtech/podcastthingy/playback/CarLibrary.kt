@@ -66,6 +66,10 @@ class CarLibrary(
     // When the car last connected, for telling its own resume request from the driver's.
     private var carConnectedAt = 0L
 
+    // The car's connections now, and when one last ended, for telling the car connecting from it reconnecting.
+    private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
+    private var carLeftAt: Long? = null
+
     /** Keeps the custom actions up to date with the settings and the playback speed. */
     fun start(session: MediaLibrarySession) {
         scope.launch {
@@ -93,16 +97,25 @@ class CarLibrary(
     /**
      * The car connected (spec: Android Auto): the Player's episode is loaded where it stopped, and plays when
      * Auto-play on Android Auto is on, or stays paused when it's off, whatever was playing when the car disconnected.
+     * Not when the car, already connected, connects again (see [CarActions.carConnecting]).
      */
     override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
         if (!CarActions.isCar(controller.packageName)) return
-        carConnectedAt = SystemClock.elapsedRealtime()
+        val otherCarControllers = carControllers.size
+        carControllers.add(controller)
+        val now = SystemClock.elapsedRealtime()
+        if (!CarActions.carConnecting(otherCarControllers, carLeftAt?.let { now - it })) return
+        carConnectedAt = now
         scope.launch {
             val episodeId = repository.playerEpisode.first()?.episode?.id ?: return@launch
             if (!queuePlayer.load(player, episodeId, recordHistory = false)) return@launch
             coverUris.grantTo(controller.packageName, player.currentMediaItem?.mediaMetadata?.artworkUri)
             if (settingsPrefs.settings.first().autoPlayOnAndroidAuto) player.play() else player.pause()
         }
+    }
+
+    override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+        if (carControllers.remove(controller)) carLeftAt = SystemClock.elapsedRealtime()
     }
 
     // With Auto-play on Android Auto off, the car's own attempt to resume right after connecting is ignored.
