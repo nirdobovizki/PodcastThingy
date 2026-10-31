@@ -142,9 +142,17 @@ class QueuePlayer(
      * [player] itself (the car choosing an episode, or resuming playback). Like [load], the episode in the player
      * stops at once and the spinner shows while it gets ready, one load at a time. The episode it replaces goes into
      * the history Previous uses unless [recordHistory] is false. Null when the episode can't be played, or another
-     * episode was asked for meanwhile.
+     * episode was asked for meanwhile. The episode already in the player goes on from where it is.
      */
     suspend fun prepareForSession(player: Player, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
+        val loaded = player.currentMediaItem
+        if (loaded != null && loadedEpisodeId(player) == episodeId.toString()) {
+            // As in [load]: an episode getting ready meanwhile stops, and this one is the current one again. Its saved
+            // position can be seconds old.
+            loads.request(episodeId)
+            if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
+            return PlayableEpisode(loaded, player.currentPosition)
+        }
         player.pause()
         mutableLoadingEpisodeId.value = episodeId
         try {
