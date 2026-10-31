@@ -51,6 +51,16 @@ object CarActions {
     fun sameCarQueue(old: List<QueueEpisode>, new: List<QueueEpisode>): Boolean =
         old.map(::carRow) == new.map(::carRow)
 
+    /**
+     * The podcasts in [queue] whose episodes have only the cover online, to save on the device: the car shows only
+     * covers it gets as the app's own files (see [CoverUris]). A cover is saved when subscribing and with each feed
+     * update, so this is one whose saving failed.
+     */
+    fun coversToSave(queue: List<QueueEpisode>): List<Long> = queue
+        .filter { it.episode.coverPath == null && it.podcastCoverPath == null && it.podcastArtworkUrl != null }
+        .map { it.episode.podcastId }
+        .distinct()
+
     // What a queue row in the car shows; the cover is the episode's, else the podcast's (see CoverUris).
     private data class CarRow(val episodeId: Long, val title: String, val podcastTitle: String, val covers: List<String?>)
 

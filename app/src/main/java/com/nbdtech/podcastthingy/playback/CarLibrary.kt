@@ -70,6 +70,9 @@ class CarLibrary(
     private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
     private var carLeftAt: Long? = null
 
+    // Podcasts whose cover was asked to be saved (see saveMissingCovers).
+    private val coversRequested = mutableSetOf<Long>()
+
     /** Keeps the custom actions up to date with the settings and the playback speed. */
     fun start(session: MediaLibrarySession) {
         scope.launch {
@@ -278,6 +281,16 @@ class CarLibrary(
                 .build(),
         )
         .build()
+
+    /**
+     * Saves the covers the car can't show yet (see [CarActions.coversToSave]), each once while the service runs. A
+     * saved cover changes the queue, which the car then gets again.
+     */
+    fun saveMissingCovers(queue: List<QueueEpisode>) {
+        for (podcastId in CarActions.coversToSave(queue)) {
+            if (coversRequested.add(podcastId)) scope.launch { repository.refreshPodcastCover(podcastId) }
+        }
+    }
 
     /** A row of the session's playlist, which the car shows as its queue: like a row of the Queue list. */
     fun sessionQueueItem(item: QueueEpisode): MediaItem = episodeItem(item, CarActions.ANDROID_AUTO_PACKAGE)

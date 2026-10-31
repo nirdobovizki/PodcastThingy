@@ -93,10 +93,17 @@ class CarActionsTest {
         assertEquals(null, CarActions.speedIcon(1.25f))
     }
 
-    private fun queued(id: Long, positionMs: Long = 0, coverPath: String? = null) = QueueEpisode(
+    private fun queued(
+        id: Long,
+        positionMs: Long = 0,
+        coverPath: String? = null,
+        podcastId: Long = 1,
+        podcastCoverPath: String? = null,
+        podcastArtworkUrl: String? = "https://example.com/cover.jpg",
+    ) = QueueEpisode(
         episode = EpisodeEntity(
             id = id,
-            podcastId = 1,
+            podcastId = podcastId,
             guid = "guid-$id",
             title = "Episode $id",
             publishedAt = null,
@@ -107,8 +114,8 @@ class CarActionsTest {
             positionMs = positionMs,
         ),
         podcastTitle = "Podcast",
-        podcastArtworkUrl = "https://example.com/cover.jpg",
-        podcastCoverPath = null,
+        podcastArtworkUrl = podcastArtworkUrl,
+        podcastCoverPath = podcastCoverPath,
     )
 
     @Test
@@ -132,5 +139,26 @@ class CarActionsTest {
     @Test
     fun aNewCoverChangesTheCarsQueue() {
         assertEquals(false, CarActions.sameCarQueue(listOf(queued(1)), listOf(queued(1, coverPath = "/covers/1.img"))))
+    }
+
+    @Test
+    fun podcastsInTheQueueWithOnlyAnOnlineCoverGetTheirCoverSaved() {
+        val queue = listOf(
+            queued(1, podcastId = 10),
+            queued(2, podcastId = 10),
+            queued(3, podcastId = 20, podcastCoverPath = "/covers/20.img"),
+            queued(4, podcastId = 30),
+        )
+        assertEquals(listOf(10L, 30L), CarActions.coversToSave(queue))
+    }
+
+    @Test
+    fun anEpisodeWithItsOwnSavedCoverNeedsNoPodcastCover() {
+        assertEquals(emptyList<Long>(), CarActions.coversToSave(listOf(queued(1, coverPath = "/covers/1.img"))))
+    }
+
+    @Test
+    fun aPodcastWithNoCoverOnlineHasNoCoverToSave() {
+        assertEquals(emptyList<Long>(), CarActions.coversToSave(listOf(queued(1, podcastArtworkUrl = null))))
     }
 }

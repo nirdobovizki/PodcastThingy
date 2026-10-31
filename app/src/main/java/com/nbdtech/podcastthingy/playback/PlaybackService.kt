@@ -135,6 +135,7 @@ class PlaybackService : MediaLibraryService() {
         // The car's Queue list follows the queue.
         scope.launch {
             app.repository.queue.distinctUntilChanged(CarActions::sameCarQueue).collect {
+                library.saveMissingCovers(it)
                 librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null)
             }
         }
