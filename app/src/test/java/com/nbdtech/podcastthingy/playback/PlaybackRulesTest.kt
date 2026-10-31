@@ -8,10 +8,8 @@ class PlaybackRulesTest {
 
     @Test
     fun speedsCycleInOrder() {
-        assertEquals(1.25f, PlaybackRules.nextSpeed(1f))
-        assertEquals(1.5f, PlaybackRules.nextSpeed(1.25f))
-        assertEquals(1.75f, PlaybackRules.nextSpeed(1.5f))
-        assertEquals(2f, PlaybackRules.nextSpeed(1.75f))
+        assertEquals(1.5f, PlaybackRules.nextSpeed(1f))
+        assertEquals(2f, PlaybackRules.nextSpeed(1.5f))
     }
 
     @Test

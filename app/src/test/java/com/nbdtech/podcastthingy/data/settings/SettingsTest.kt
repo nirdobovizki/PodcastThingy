@@ -46,6 +46,7 @@ class SettingsTest {
         assertEquals(0, settings.nightlyMinute)
         assertEquals(true, settings.wifiOnly)
         assertEquals(5, settings.episodesOnSubscribe)
+        assertEquals(6, settings.subscribeMaxAgeMonths)
         assertEquals(10, settings.playedEpisodesKept)
         assertEquals(5, settings.minFreeGigabytes)
         assertEquals(true, settings.normalizeVolume)

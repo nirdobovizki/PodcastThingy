@@ -14,15 +14,21 @@ object DownloadRules {
     private const val FULL_PERCENT = 100
 
     /**
-     * The newest [count] episodes (episodes without a date count as oldest), minus those already on the device:
-     * what to download when subscribing.
+     * The newest [count] episodes (episodes without a date count as oldest), minus those already on the device and
+     * those published before [publishedAfter]: what to download when subscribing. An episode without a date may be
+     * new, so the cutoff doesn't leave it out.
      */
-    fun newestEpisodeIds(episodes: List<EpisodeEntity>, count: Int): List<Long> =
+    fun newestEpisodeIds(episodes: List<EpisodeEntity>, count: Int, publishedAfter: Long?): List<Long> =
         episodes
+            .filter { publishedAfter == null || it.publishedAt == null || it.publishedAt >= publishedAfter }
             .sortedWith(compareBy<EpisodeEntity> { it.publishedAt == null }.thenByDescending { it.publishedAt })
             .take(count)
             .filter { it.filePath == null }
             .map { it.id }
+
+    /** When subscribing, episodes published before this are too old to download: [months] before [now]. */
+    fun subscribeCutoff(now: ZonedDateTime, months: Int): Long =
+        now.minusMonths(months.toLong()).toInstant().toEpochMilli()
 
     /** The audio file's extension, including the dot, taken from the URL's file name; ".mp3" when there is none. */
     fun fileExtension(audioUrl: String): String {

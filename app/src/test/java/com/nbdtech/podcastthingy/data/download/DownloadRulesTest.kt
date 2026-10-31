@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 class DownloadRulesTest {
 
@@ -23,24 +25,46 @@ class DownloadRulesTest {
     @Test
     fun newestEpisodesAreChosen() {
         val episodes = listOf(episode(1, 100), episode(2, 300), episode(3, 200), episode(4, 400))
-        assertEquals(listOf(4L, 2L), DownloadRules.newestEpisodeIds(episodes, 2))
+        assertEquals(listOf(4L, 2L), DownloadRules.newestEpisodeIds(episodes, 2, publishedAfter = null))
     }
 
     @Test
     fun episodesWithoutDateComeLast() {
         val episodes = listOf(episode(1, null), episode(2, 100), episode(3, 200))
-        assertEquals(listOf(3L, 2L, 1L), DownloadRules.newestEpisodeIds(episodes, 5))
+        assertEquals(listOf(3L, 2L, 1L), DownloadRules.newestEpisodeIds(episodes, 5, publishedAfter = null))
     }
 
     @Test
     fun episodesAlreadyOnTheDeviceCountButAreNotDownloadedAgain() {
         val episodes = listOf(episode(1, 100), episode(2, 200, filePath = "/x.mp3"), episode(3, 300))
-        assertEquals(listOf(3L), DownloadRules.newestEpisodeIds(episodes, 2))
+        assertEquals(listOf(3L), DownloadRules.newestEpisodeIds(episodes, 2, publishedAfter = null))
     }
 
     @Test
     fun countOfZeroChoosesNothing() {
-        assertEquals(emptyList<Long>(), DownloadRules.newestEpisodeIds(listOf(episode(1, 100)), 0))
+        assertEquals(
+            emptyList<Long>(),
+            DownloadRules.newestEpisodeIds(listOf(episode(1, 100)), 0, publishedAfter = null),
+        )
+    }
+
+    @Test
+    fun episodesPublishedBeforeTheCutoffAreNotChosen() {
+        val episodes = listOf(episode(1, 100), episode(2, 200), episode(3, 300))
+        assertEquals(listOf(3L, 2L), DownloadRules.newestEpisodeIds(episodes, 5, publishedAfter = 200))
+    }
+
+    @Test
+    fun episodesWithoutDateAreChosenWhateverTheCutoff() {
+        val episodes = listOf(episode(1, null), episode(2, 100), episode(3, 300))
+        assertEquals(listOf(3L, 1L), DownloadRules.newestEpisodeIds(episodes, 5, publishedAfter = 200))
+    }
+
+    @Test
+    fun subscribeCutoffIsTheSameDayMonthsAgo() {
+        val now = ZonedDateTime.of(2026, 10, 31, 9, 15, 0, 0, ZoneOffset.UTC)
+        val expected = ZonedDateTime.of(2026, 4, 30, 9, 15, 0, 0, ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertEquals(expected, DownloadRules.subscribeCutoff(now, months = 6))
     }
 
     @Test

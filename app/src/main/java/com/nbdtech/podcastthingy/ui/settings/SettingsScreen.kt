@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -165,6 +166,22 @@ fun SettingsScreen(
                     settings.episodesOnSubscribe,
                     SettingLimit.EPISODES_ON_SUBSCRIBE,
                 ) { s, v -> s.copy(episodesOnSubscribe = v) }
+            }
+            val maxAgeTitle = stringResource(R.string.settings_subscribe_max_age)
+            ValueRow(
+                maxAgeTitle,
+                subtitle = stringResource(R.string.settings_subscribe_max_age_hint),
+                value = pluralStringResource(
+                    R.plurals.settings_months,
+                    settings.subscribeMaxAgeMonths,
+                    settings.subscribeMaxAgeMonths,
+                ),
+            ) {
+                numberEdit = NumberEdit(
+                    maxAgeTitle,
+                    settings.subscribeMaxAgeMonths,
+                    SettingLimit.SUBSCRIBE_MAX_AGE_MONTHS,
+                ) { s, v -> s.copy(subscribeMaxAgeMonths = v) }
             }
 
             SectionHeader(stringResource(R.string.settings_storage))

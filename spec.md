@@ -24,7 +24,7 @@ Main screen. Available on both phone and Android Auto, with different control se
 - Prev / next episode. "Next" moves to the next episode in the queue, leaving the current one in the queue (not marked played). "Prev" goes to the previously played episode: if it is still in the queue it is moved to the top; if not, it is added at the top
 - Skip forward 30s / skip backward 10s (each independently configurable)
 - Progress bar showing episode length and time remaining
-- Playback speed control — a single button that cycles through a fixed list: 1×, 1.25×, 1.5×, 1.75×, 2×. Speed is global, not per podcast
+- Playback speed control — a single button that cycles through a fixed list: 1×, 1.5×, 2×. Speed is global, not per podcast
 - "Not interested" button (removes the episode from the queue and marks it as played)
 
 **Phone-only additions:**
@@ -143,6 +143,7 @@ Contains all configurable values plus OPML import/export.
 | Nightly download time | 2:00 AM |
 | Download only on Wi-Fi | On |
 | Episodes downloaded when subscribing to a new podcast | 5 latest |
+| Maximum age of episodes downloaded when subscribing | 6 months |
 | Number of played episodes kept before deletion | 10 |
 | Minimum free storage before deleting old episodes to make room | 5 GB |
 | Normalize volume | On |
@@ -165,7 +166,7 @@ Contains all configurable values plus OPML import/export.
 
 **New subscriptions:**
 
-- The 5 (configurable) latest episodes are downloaded automatically. Older episodes start as not played and can be downloaded manually from the Episode List screen.
+- The 5 (configurable) latest episodes are downloaded automatically, except episodes published more than 6 months (configurable) ago; episodes without a date are not left out. Older episodes start as not played and can be downloaded manually from the Episode List screen.
 - Subscribing via search and via OPML import produce the same result, including this initial auto-download.
 
 **Manual download:**

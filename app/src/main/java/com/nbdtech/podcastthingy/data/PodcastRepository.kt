@@ -43,6 +43,7 @@ import okhttp3.Response
 import org.xmlpull.v1.XmlPullParserException
 import java.io.File
 import java.io.IOException
+import java.time.ZonedDateTime
 
 /** [episodesDirectory] is where downloaded episode files are kept. */
 class PodcastRepository(
@@ -327,16 +328,18 @@ class PodcastRepository(
     }
 
     /**
-     * Stores the podcast and all its episodes, all as not played, and downloads the newest ones.
+     * Stores the podcast and all its episodes, all as not played, and downloads the newest ones that aren't too old.
      * [fallbackArtworkUrl] is used when the feed has no artwork. Returns false, doing nothing, when already
      * subscribed, under this or another feed URL.
      */
     suspend fun subscribe(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?): Boolean {
         if (subscribedFeedUrlOf(feedUrl, feed) != null) return false
+        val settings = settingsPrefs.settings.first()
         val subscribed = dao.subscribe(
             podcastEntity(feedUrl, feed, fallbackArtworkUrl),
             feed.episodes.map { episodeEntity(it) },
-            settingsPrefs.settings.first().episodesOnSubscribe,
+            settings.episodesOnSubscribe,
+            DownloadRules.subscribeCutoff(ZonedDateTime.now(), settings.subscribeMaxAgeMonths),
         )
         if (!subscribed) return false
         downloads.startDownloads()

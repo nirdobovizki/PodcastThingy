@@ -13,6 +13,7 @@ data class AppSettings(
     val nightlyMinute: Int = 0,
     val wifiOnly: Boolean = true,
     val episodesOnSubscribe: Int = 5,
+    val subscribeMaxAgeMonths: Int = 6,
     val playedEpisodesKept: Int = 10,
     val minFreeGigabytes: Int = 5,
 )
@@ -31,6 +32,7 @@ data class SettingLimit(val min: Int, val max: Int) {
         val QUEUE_SPACING = SettingLimit(1, 10)
         val SKIP_PUSH_DOWN = SettingLimit(1, 20)
         val EPISODES_ON_SUBSCRIBE = SettingLimit(1, 50)
+        val SUBSCRIBE_MAX_AGE_MONTHS = SettingLimit(1, 120)
         val PLAYED_EPISODES_KEPT = SettingLimit(0, 100)
         val MIN_FREE_GIGABYTES = SettingLimit(1, 100)
     }

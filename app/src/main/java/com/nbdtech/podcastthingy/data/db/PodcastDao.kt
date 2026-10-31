@@ -227,11 +227,16 @@ abstract class PodcastDao {
 
     /**
      * Subscribes to the podcast, storing it and any of its episodes not stored yet, and requests downloads of its
-     * [downloadCount] newest episodes. A podcast kept only for episodes downloaded from Search becomes subscribed.
-     * Returns false, doing nothing, when already subscribed.
+     * [downloadCount] newest episodes not published before [publishedAfter]. A podcast kept only for episodes
+     * downloaded from Search becomes subscribed. Returns false, doing nothing, when already subscribed.
      */
     @Transaction
-    open suspend fun subscribe(podcast: PodcastEntity, episodes: List<EpisodeEntity>, downloadCount: Int): Boolean {
+    open suspend fun subscribe(
+        podcast: PodcastEntity,
+        episodes: List<EpisodeEntity>,
+        downloadCount: Int,
+        publishedAfter: Long? = null,
+    ): Boolean {
         val existing = podcastByFeedUrl(podcast.feedUrl)
         if (existing != null && existing.subscribed) return false
         val podcastId = if (existing != null) {
@@ -241,7 +246,7 @@ abstract class PodcastDao {
             insertPodcast(podcast.copy(subscribed = true))
         }
         insertEpisodes(episodes.map { it.copy(podcastId = podcastId) })
-        requestDownloads(DownloadRules.newestEpisodeIds(episodesOf(podcastId), downloadCount))
+        requestDownloads(DownloadRules.newestEpisodeIds(episodesOf(podcastId), downloadCount, publishedAfter))
         return true
     }
 

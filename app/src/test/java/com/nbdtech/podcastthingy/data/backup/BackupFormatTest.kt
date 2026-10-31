@@ -17,6 +17,7 @@ class BackupFormatTest {
             nightlyHour = 3,
             nightlyMinute = 30,
             minFreeGigabytes = 2,
+            subscribeMaxAgeMonths = 12,
         ),
         speed = 1.5f,
         podcasts = listOf(

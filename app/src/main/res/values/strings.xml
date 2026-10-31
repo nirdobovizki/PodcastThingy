@@ -145,6 +145,12 @@
     <string name="settings_wifi_only">Download only on Wi-Fi</string>
     <string name="settings_episodes_on_subscribe">Episodes on new subscription</string>
     <string name="settings_latest">%1$d latest</string>
+    <string name="settings_subscribe_max_age">Maximum episode age on new subscription</string>
+    <string name="settings_subscribe_max_age_hint">Older episodes aren’t downloaded when subscribing</string>
+    <plurals name="settings_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
     <string name="settings_storage">Storage</string>
     <string name="settings_played_kept">Keep played episodes</string>
     <string name="settings_last">Last %1$d</string>

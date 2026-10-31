@@ -58,6 +58,7 @@ object BackupFormat {
     private const val KEY_NIGHTLY_MINUTE = "nightlyMinute"
     private const val KEY_WIFI_ONLY = "wifiOnly"
     private const val KEY_EPISODES_ON_SUBSCRIBE = "episodesOnSubscribe"
+    private const val KEY_SUBSCRIBE_MAX_AGE_MONTHS = "subscribeMaxAgeMonths"
     private const val KEY_PLAYED_EPISODES_KEPT = "playedEpisodesKept"
     private const val KEY_MIN_FREE_GIGABYTES = "minFreeGigabytes"
 
@@ -148,6 +149,7 @@ object BackupFormat {
         .put(KEY_NIGHTLY_MINUTE, settings.nightlyMinute)
         .put(KEY_WIFI_ONLY, settings.wifiOnly)
         .put(KEY_EPISODES_ON_SUBSCRIBE, settings.episodesOnSubscribe)
+        .put(KEY_SUBSCRIBE_MAX_AGE_MONTHS, settings.subscribeMaxAgeMonths)
         .put(KEY_PLAYED_EPISODES_KEPT, settings.playedEpisodesKept)
         .put(KEY_MIN_FREE_GIGABYTES, settings.minFreeGigabytes)
 
@@ -167,6 +169,7 @@ object BackupFormat {
             nightlyMinute = json.optInt(KEY_NIGHTLY_MINUTE, defaults.nightlyMinute),
             wifiOnly = json.optBoolean(KEY_WIFI_ONLY, defaults.wifiOnly),
             episodesOnSubscribe = json.optInt(KEY_EPISODES_ON_SUBSCRIBE, defaults.episodesOnSubscribe),
+            subscribeMaxAgeMonths = json.optInt(KEY_SUBSCRIBE_MAX_AGE_MONTHS, defaults.subscribeMaxAgeMonths),
             playedEpisodesKept = json.optInt(KEY_PLAYED_EPISODES_KEPT, defaults.playedEpisodesKept),
             minFreeGigabytes = json.optInt(KEY_MIN_FREE_GIGABYTES, defaults.minFreeGigabytes),
         )

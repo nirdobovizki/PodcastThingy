@@ -28,6 +28,7 @@ class SettingsPrefs(private val context: Context) {
         val NIGHTLY_MINUTE = intPreferencesKey("nightlyMinute")
         val WIFI_ONLY = booleanPreferencesKey("wifiOnly")
         val EPISODES_ON_SUBSCRIBE = intPreferencesKey("episodesOnSubscribe")
+        val SUBSCRIBE_MAX_AGE_MONTHS = intPreferencesKey("subscribeMaxAgeMonths")
         val PLAYED_EPISODES_KEPT = intPreferencesKey("playedEpisodesKept")
         val MIN_FREE_GIGABYTES = intPreferencesKey("minFreeGigabytes")
     }
@@ -54,6 +55,7 @@ class SettingsPrefs(private val context: Context) {
             nightlyMinute = preferences[NIGHTLY_MINUTE] ?: defaults.nightlyMinute,
             wifiOnly = preferences[WIFI_ONLY] ?: defaults.wifiOnly,
             episodesOnSubscribe = preferences[EPISODES_ON_SUBSCRIBE] ?: defaults.episodesOnSubscribe,
+            subscribeMaxAgeMonths = preferences[SUBSCRIBE_MAX_AGE_MONTHS] ?: defaults.subscribeMaxAgeMonths,
             playedEpisodesKept = preferences[PLAYED_EPISODES_KEPT] ?: defaults.playedEpisodesKept,
             minFreeGigabytes = preferences[MIN_FREE_GIGABYTES] ?: defaults.minFreeGigabytes,
         )
@@ -71,6 +73,7 @@ class SettingsPrefs(private val context: Context) {
         preferences[NIGHTLY_MINUTE] = settings.nightlyMinute
         preferences[WIFI_ONLY] = settings.wifiOnly
         preferences[EPISODES_ON_SUBSCRIBE] = settings.episodesOnSubscribe
+        preferences[SUBSCRIBE_MAX_AGE_MONTHS] = settings.subscribeMaxAgeMonths
         preferences[PLAYED_EPISODES_KEPT] = settings.playedEpisodesKept
         preferences[MIN_FREE_GIGABYTES] = settings.minFreeGigabytes
     }
