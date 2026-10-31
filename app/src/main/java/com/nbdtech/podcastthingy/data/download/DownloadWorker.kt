@@ -13,7 +13,8 @@ import com.nbdtech.podcastthingy.R
 import kotlinx.coroutines.flow.first
 
 // Runs one download pass: delete old played episodes, optionally refresh every subscribed feed, then download
-// requested episodes one at a time until none are left or free space runs low. Runs as a foreground service so it
+// requested episodes one at a time, measuring each one's volume right after, until none are left or free space runs
+// low. Runs as a foreground service so it
 // finishes after the user leaves the app.
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -100,7 +101,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     setProgress(DownloadProgress(false, done + 1, total, podcastTitle, episode.title, percent).toData())
                 }
             }
-            if (!downloaded) failedEpisodes++
+            if (downloaded) {
+                val total = done + repository.pendingDownloadCount()
+                val measuring = DownloadProgress(false, done + 1, total, podcastTitle, episode.title, null, true)
+                setProgress(measuring.toData())
+                repository.measureDownloadedLoudness(episode.id)
+            } else {
+                failedEpisodes++
+            }
             done++
         }
         app.downloadScheduler.measureLoudness()

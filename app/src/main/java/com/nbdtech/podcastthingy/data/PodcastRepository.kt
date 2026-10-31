@@ -540,6 +540,14 @@ class PodcastRepository(
         }
     }
 
+    /**
+     * Measures and saves the loudness of an episode right after it downloaded, like [estimateLoudness], so it plays
+     * at the normalized volume without waiting for a measurement first.
+     */
+    suspend fun measureDownloadedLoudness(episodeId: Long) {
+        dao.episodeWithPodcast(episodeId)?.let { estimateLoudness(it.episode) }
+    }
+
     // An episode's loudness is measured from its start only (LOUDNESS_ESTIMATE_SECONDS), which is close enough and
     // takes seconds instead of minutes, then saved. A file that can't be measured is marked so it isn't tried again;
     // the decoder's IllegalStateException, which can be temporary, is thrown.

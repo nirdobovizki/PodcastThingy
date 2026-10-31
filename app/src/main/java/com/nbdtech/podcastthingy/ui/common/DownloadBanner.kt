@@ -51,9 +51,7 @@ fun DownloadBanner(progress: DownloadProgress, onCancel: () -> Unit, modifier: M
         title = stringResource(R.string.banner_downloading, progress.current, progress.total, progress.podcastTitle)
         detail = progress.episodeTitle
     }
-    // While updating feeds, the bar and percent show feeds done so far.
-    val percent = if (progress.checkingFeeds) (progress.current - 1) * FULL_PERCENT / progress.total else progress.percent
-    BannerLayout(title, detail, percent, stringResource(R.string.cancel), onCancel, modifier)
+    BannerLayout(title, detail, progress.shownPercent, stringResource(R.string.cancel), onCancel, modifier)
 }
 
 /**
@@ -102,7 +100,7 @@ fun NightlyErrorBanner(
     }
 }
 
-/** [percent] null shows a moving bar, for downloads of unknown size. */
+/** [percent] null shows a moving bar, for downloads of unknown size and while measuring the volume. */
 @Composable
 private fun BannerLayout(
     title: String,
@@ -154,7 +152,7 @@ private fun BannerLayout(
                 drawStopIndicator = {},
             )
         } else {
-            // The file size isn't known.
+            // The file size isn't known, or the volume is being measured.
             LinearProgressIndicator(
                 modifier = barModifier,
                 color = colors.primary,
