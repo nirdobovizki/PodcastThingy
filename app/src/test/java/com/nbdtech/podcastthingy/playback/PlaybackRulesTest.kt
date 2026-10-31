@@ -103,4 +103,36 @@ class PlaybackRulesTest {
             PlaybackRules.afterQueueChange(loadedEpisodeId = 2, queue = emptyList(), playing = true),
         )
     }
+
+    @Test
+    fun swipingAwayKeepsTheServiceWhilePlaying() {
+        assertEquals(
+            true,
+            PlaybackRules.keepServiceWhenAppRemoved(playWhenReady = true, hasEpisode = true, loading = false),
+        )
+    }
+
+    @Test
+    fun swipingAwayStopsTheServiceWhenPaused() {
+        assertEquals(
+            false,
+            PlaybackRules.keepServiceWhenAppRemoved(playWhenReady = false, hasEpisode = true, loading = false),
+        )
+    }
+
+    @Test
+    fun swipingAwayStopsTheServiceWithNothingLoaded() {
+        assertEquals(
+            false,
+            PlaybackRules.keepServiceWhenAppRemoved(playWhenReady = true, hasEpisode = false, loading = false),
+        )
+    }
+
+    @Test
+    fun swipingAwayKeepsTheServiceWhileAnEpisodeGetsReady() {
+        assertEquals(
+            true,
+            PlaybackRules.keepServiceWhenAppRemoved(playWhenReady = false, hasEpisode = false, loading = true),
+        )
+    }
 }

@@ -71,4 +71,11 @@ object PlaybackRules {
         val top = queue.firstOrNull() ?: return PlayerUpdate.Stop
         return PlayerUpdate.Replace(top, playing)
     }
+
+    /**
+     * Whether the playback service keeps running when the app is swiped away: while an episode plays, or while one
+     * is [loading] (it pauses the episode before it, and plays once it's ready).
+     */
+    fun keepServiceWhenAppRemoved(playWhenReady: Boolean, hasEpisode: Boolean, loading: Boolean): Boolean =
+        loading || (playWhenReady && hasEpisode)
 }

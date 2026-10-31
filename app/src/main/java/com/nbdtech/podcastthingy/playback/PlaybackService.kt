@@ -143,10 +143,13 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
-    // Swiping the app away stops the service unless something is playing.
+    // Swiping the app away stops the service unless something is playing or getting ready to play.
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        val loading = (application as PodcastThingyApp).queuePlayer.loadingEpisodeId.value != null
+        val keep = player != null &&
+            PlaybackRules.keepServiceWhenAppRemoved(player.playWhenReady, player.mediaItemCount > 0, loading)
+        if (!keep) stopSelf()
     }
 
     override fun onDestroy() {
