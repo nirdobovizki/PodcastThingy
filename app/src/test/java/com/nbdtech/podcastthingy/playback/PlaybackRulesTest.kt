@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -134,5 +135,38 @@ class PlaybackRulesTest {
             true,
             PlaybackRules.keepServiceWhenAppRemoved(playWhenReady = false, hasEpisode = false, loading = true),
         )
+    }
+
+    private val pausedReady = SessionPlayback(playWhenReady = false, playbackState = Player.STATE_READY, isPlaying = false)
+
+    @Test
+    fun anEpisodeGettingReadyToPlayShowsAsBufferingAndAboutToPlay() {
+        assertEquals(
+            SessionPlayback(playWhenReady = true, playbackState = Player.STATE_BUFFERING, isPlaying = false),
+            PlaybackRules.sessionPlayback(pausedReady, starting = true, placeholder = false),
+        )
+    }
+
+    @Test
+    fun theEpisodeItReplacesStillPlayingShowsAsNotPlaying() {
+        val playing = SessionPlayback(playWhenReady = true, playbackState = Player.STATE_READY, isPlaying = true)
+        assertEquals(
+            SessionPlayback(playWhenReady = true, playbackState = Player.STATE_BUFFERING, isPlaying = false),
+            PlaybackRules.sessionPlayback(playing, starting = true, placeholder = false),
+        )
+    }
+
+    @Test
+    fun anEpisodeShownWhileMeasuredAndPausedShowsAsBufferingAndPaused() {
+        val idle = SessionPlayback(playWhenReady = false, playbackState = Player.STATE_IDLE, isPlaying = false)
+        assertEquals(
+            SessionPlayback(playWhenReady = false, playbackState = Player.STATE_BUFFERING, isPlaying = false),
+            PlaybackRules.sessionPlayback(idle, starting = false, placeholder = true),
+        )
+    }
+
+    @Test
+    fun withNothingGettingReadyThePlayerShowsAsItIs() {
+        assertEquals(pausedReady, PlaybackRules.sessionPlayback(pausedReady, starting = false, placeholder = false))
     }
 }

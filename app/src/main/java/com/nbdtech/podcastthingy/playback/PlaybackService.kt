@@ -105,12 +105,13 @@ class PlaybackService : MediaLibraryService() {
             coverUris,
             scope,
         )
-        val queueRulesPlayer = QueueRulesPlayer(player, app.queuePlayer, app.repository, scope)
+        val queueRulesPlayer = QueueRulesPlayer(this, player, app.queuePlayer, app.repository, scope)
         val librarySession = MediaLibrarySession.Builder(this, queueRulesPlayer, library)
             .setSessionActivity(openApp)
             .build()
         session = librarySession
         library.start(librarySession)
+        queueRulesPlayer.attach(librarySession)
         // The car's Queue list follows the queue.
         scope.launch {
             app.repository.queue.collect { librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null) }

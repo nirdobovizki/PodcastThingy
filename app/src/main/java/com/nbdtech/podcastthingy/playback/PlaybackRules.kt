@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.media3.common.Player
 import java.util.Locale
 
 /** Why the Player shows an error in place of its controls. */
@@ -13,6 +14,9 @@ sealed interface PlayerUpdate {
     /** The queue is empty: the player stops and empties. */
     data object Stop : PlayerUpdate
 }
+
+/** The playback state of a player, as the media session reports it. */
+data class SessionPlayback(val playWhenReady: Boolean, @Player.State val playbackState: Int, val isPlaying: Boolean)
 
 object PlaybackRules {
 
@@ -78,4 +82,16 @@ object PlaybackRules {
      */
     fun keepServiceWhenAppRemoved(playWhenReady: Boolean, hasEpisode: Boolean, loading: Boolean): Boolean =
         loading || (playWhenReady && hasEpisode)
+
+    /**
+     * What the media session reports for [player]. While an episode gets ready to play ([starting]), it's buffering
+     * and about to play, so Media3 keeps the playback service in the foreground: the app may be in the background by
+     * the time it plays, when Android no longer lets it start a foreground service. An episode shown in the player
+     * only while it's measured ([placeholder]) is buffering too: it can't play as it is.
+     */
+    fun sessionPlayback(player: SessionPlayback, starting: Boolean, placeholder: Boolean): SessionPlayback = when {
+        starting -> SessionPlayback(playWhenReady = true, playbackState = Player.STATE_BUFFERING, isPlaying = false)
+        placeholder -> player.copy(playbackState = Player.STATE_BUFFERING, isPlaying = false)
+        else -> player
+    }
 }

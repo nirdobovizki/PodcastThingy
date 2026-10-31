@@ -26,6 +26,15 @@ class QueuePlayer(
     private val coverUris: CoverUris,
 ) {
 
+    companion object {
+        // Marks the media item that shows an episode in an empty player while it's measured.
+        private const val PLACEHOLDER_EXTRA = "placeholder"
+
+        /** Whether [item] only shows its episode while it's measured, and can't be played as it is. */
+        fun isPlaceholder(item: MediaItem?): Boolean =
+            item?.mediaMetadata?.extras?.getBoolean(PLACEHOLDER_EXTRA) == true
+    }
+
     // One episode loads at a time: loading can take seconds (estimating the loudness), and a second request for the
     // same episode meanwhile (Play tapped again) would load it again, jumping back to where it started. A request for
     // another episode stops the one getting ready, so it never plays.
@@ -36,45 +45,97 @@ class QueuePlayer(
     /** The episode being put in the player, while that takes a moment (estimating its loudness); else null. */
     val loadingEpisodeId: StateFlow<Long?> = mutableLoadingEpisodeId.asStateFlow()
 
+    private val mutableStartingEpisodeId = MutableStateFlow<Long?>(null)
+
+    /** The episode that plays as soon as it's in the player, while it gets there; else null. */
+    val startingEpisodeId: StateFlow<Long?> = mutableStartingEpisodeId.asStateFlow()
+
+    // The episode load is putting in the player, while it does.
+    private var loadingForPlayerId: Long? = null
+
     /** Plays the episode, from where it last stopped, and makes it the current episode. */
     suspend fun play(player: Player, episodeId: Long, recordHistory: Boolean = true) {
-        // Not when another episode was chosen while this one was getting ready.
-        if (load(player, episodeId, recordHistory) && loads.isLatest(episodeId)) player.play()
+        mutableStartingEpisodeId.value = episodeId
+        load(player, episodeId, recordHistory)
+    }
+
+    /** Paused from outside the app while an episode gets ready to play: it stays paused once it's ready. */
+    fun cancelStart() {
+        mutableStartingEpisodeId.value = null
+    }
+
+    /**
+     * Played from outside the app while an episode is being put in the player: it plays once it's ready. False when
+     * no episode is being put in the player.
+     */
+    fun startLoading(): Boolean {
+        val episodeId = loadingForPlayerId ?: return false
+        mutableStartingEpisodeId.value = episodeId
+        return true
     }
 
     /**
      * Puts the episode in the player, paused at its saved position, unless it's already there. The episode it
      * replaces goes into the history Previous uses, unless [recordHistory] is false. Returns false when the episode
-     * can't be played (it doesn't exist or isn't downloaded).
+     * can't be played (it doesn't exist or isn't downloaded). The episode plays once it's there when it was asked to
+     * play meanwhile (see [play]).
      */
     suspend fun load(player: Player, episodeId: Long, recordHistory: Boolean = true): Boolean {
-        if (player.currentMediaItem?.mediaId == episodeId.toString()) {
+        if (loadedEpisodeId(player) == episodeId.toString()) {
             // An episode getting ready meanwhile stops, and this one, still in the player, is the current one again.
             loads.request(episodeId)
             if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
-            // Playing it failed (or it was stopped): it's tried again.
-            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            // Playing it failed (or it was stopped): it's tried again. While another episode got ready to play, the
+            // session reported buffering, so the error is checked too.
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) player.prepare()
+            playIfStarting(player, episodeId)
             return true
         }
         // The episode being replaced stops at once; the new one gets ready in silence, with the spinner showing, even
         // while it waits for an earlier one to finish loading.
         player.pause()
         mutableLoadingEpisodeId.value = episodeId
+        loadingForPlayerId = episodeId
         try {
-            return loads.run(episodeId) {
+            val loaded = loads.run(episodeId) {
                 // Loaded by an earlier request meanwhile.
-                if (player.currentMediaItem?.mediaId == episodeId.toString()) return@run true
-                val playable = prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory)
-                    ?: return@run false
+                if (loadedEpisodeId(player) == episodeId.toString()) return@run true
+                val currentEpisodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
+                val playable = prepare(currentEpisodeId, episodeId, recordHistory) { placeholder ->
+                    // An empty player has no notification, so the playback service couldn't be in the foreground
+                    // while the episode is measured: the episode shows in the player meanwhile.
+                    if (player.currentMediaItem == null || isPlaceholder(player.currentMediaItem)) {
+                        player.setMediaItem(placeholder.item, placeholder.positionMs)
+                    }
+                } ?: return@run false
                 player.setMediaItem(playable.item, playable.positionMs)
                 player.prepare()
                 true
             } ?: false
+            // Not when another episode was chosen while this one was getting ready.
+            if (loaded && loads.isLatest(episodeId)) playIfStarting(player, episodeId)
+            return loaded
         } finally {
             // A newer request keeps its spinner.
             mutableLoadingEpisodeId.compareAndSet(episodeId, null)
+            if (loadingForPlayerId == episodeId) loadingForPlayerId = null
+            mutableStartingEpisodeId.compareAndSet(episodeId, null)
+            // The episode didn't get ready (another one was chosen, or it couldn't be measured): the player is
+            // empty again, as it was.
+            val item = player.currentMediaItem
+            if (isPlaceholder(item) && item?.mediaId == episodeId.toString()) player.clearMediaItems()
         }
     }
+
+    private fun playIfStarting(player: Player, episodeId: Long) {
+        if (mutableStartingEpisodeId.value != episodeId) return
+        player.play()
+        mutableStartingEpisodeId.compareAndSet(episodeId, null)
+    }
+
+    // The episode in the player, unless it's only shown there while it's measured.
+    private fun loadedEpisodeId(player: Player): String? =
+        player.currentMediaItem?.takeUnless { isPlaceholder(it) }?.mediaId
 
     /**
      * The episode as a media item at its saved position, made the current episode, for when Media3 puts it in
@@ -93,15 +154,23 @@ class QueuePlayer(
         } finally {
             // A newer request keeps its spinner.
             mutableLoadingEpisodeId.compareAndSet(episodeId, null)
+            // Media3 plays it or not, as it was asked.
+            mutableStartingEpisodeId.compareAndSet(episodeId, null)
         }
     }
 
     /**
      * The episode as a media item at its saved position, made the current episode. [currentEpisodeId] is the
      * episode it replaces, which goes into the history Previous uses unless [recordHistory] is false. Null when the
-     * episode can't be played.
+     * episode can't be played. An episode that isn't measured yet is given to [onMeasuring] first, as a placeholder
+     * that can't be played.
      */
-    private suspend fun prepare(currentEpisodeId: Long?, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
+    private suspend fun prepare(
+        currentEpisodeId: Long?,
+        episodeId: Long,
+        recordHistory: Boolean,
+        onMeasuring: (PlayableEpisode) -> Unit = {},
+    ): PlayableEpisode? {
         val episode = repository.episodeWithPodcast(episodeId) ?: return null
         if (episode.episode.filePath == null) return null
         // Made the current episode first, so the Player shows it while its loudness is measured.
@@ -109,7 +178,11 @@ class QueuePlayer(
         if (recordHistory && replaced != null && replaced != episodeId) repository.addToHistory(replaced)
         prefs.setCurrentEpisodeId(episodeId)
         // Not measured yet: measured now, from its start, so it doesn't play at its own level.
-        val loudness = episode.episode.loudnessLufs ?: repository.estimateLoudness(episode.episode)
+        val loudness = episode.episode.loudnessLufs ?: run {
+            mediaItem(episode, loudnessLufs = null, placeholder = true)
+                ?.let { onMeasuring(PlayableEpisode(it, episode.episode.positionMs)) }
+            repository.estimateLoudness(episode.episode)
+        }
         val item = mediaItem(episode, loudness) ?: return null
         return PlayableEpisode(item, episode.episode.positionMs)
     }
@@ -140,12 +213,13 @@ class QueuePlayer(
         play(player, previousEpisodeId, recordHistory = false)
     }
 
-    private fun mediaItem(item: QueueEpisode, loudnessLufs: Double?): MediaItem? {
+    private fun mediaItem(item: QueueEpisode, loudnessLufs: Double?, placeholder: Boolean = false): MediaItem? {
         val episode = item.episode
         val filePath = episode.filePath ?: return null
         // The playback service sets the volume from it, for Normalize volume.
         val extras = Bundle()
         loudnessLufs?.let { extras.putDouble(Normalization.LOUDNESS_EXTRA, it) }
+        if (placeholder) extras.putBoolean(PLACEHOLDER_EXTRA, true)
         val metadata = MediaMetadata.Builder()
             .setTitle(episode.title)
             .setArtist(item.podcastTitle)
