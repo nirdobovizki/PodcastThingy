@@ -33,7 +33,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * What the car browses and plays (spec: Queue, Android Auto): a single Queue list, in playback order, read-only.
+ * What the car plays (spec: Queue, Android Auto). There is nothing to browse: the root is empty, so the car's
+ * player has no back button, and the Queue is the session's playlist, which the player's queue button opens.
  * Choosing an episode plays it with the Player's rules; resuming playback (the car connecting, a headset's play
  * button) plays the Player's episode. The Player's extra buttons are custom actions, in the order the Android Auto
  * priority setting gives them.
@@ -52,7 +53,6 @@ class CarLibrary(
 
     companion object {
         const val ROOT_ID = "root"
-        const val QUEUE_ID = "queue"
         private const val COMMAND_PREFIX = "com.nbdtech.podcastthingy.car."
         private const val MILLIS_PER_SECOND = 1000L
     }
@@ -207,16 +207,12 @@ class CarLibrary(
         page: Int,
         pageSize: Int,
         params: LibraryParams?,
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.immediateFuture(
         when (parentId) {
-            ROOT_ID -> LibraryResult.ofItemList(listOf(queueFolder()), params)
-            QUEUE_ID -> {
-                val items = repository.queue.first().map { episodeItem(it, browser.packageName) }
-                LibraryResult.ofItemList(items, params)
-            }
+            ROOT_ID -> LibraryResult.ofItemList(emptyList(), params)
             else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-        }
-    }
+        },
+    )
 
     override fun onGetItem(
         session: MediaLibrarySession,
@@ -227,7 +223,6 @@ class CarLibrary(
         val episode = episodeId?.let { id -> repository.queue.first().firstOrNull { it.episode.id == id } }
         when {
             mediaId == ROOT_ID -> LibraryResult.ofItem(rootItem(), null)
-            mediaId == QUEUE_ID -> LibraryResult.ofItem(queueFolder(), null)
             episode != null -> LibraryResult.ofItem(episodeItem(episode, browser.packageName), null)
             else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
@@ -272,8 +267,6 @@ class CarLibrary(
     }
 
     private fun rootItem(): MediaItem = folder(ROOT_ID, context.getString(R.string.app_name))
-
-    private fun queueFolder(): MediaItem = folder(QUEUE_ID, context.getString(R.string.queue))
 
     private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
         .setMediaId(id)
