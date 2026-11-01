@@ -143,10 +143,11 @@ class PlaybackService : MediaLibraryService() {
         session = librarySession
         library.start(librarySession)
         queueRulesPlayer.attach(librarySession)
-        // The car's Queue shows every podcast's cover.
+        // The car's Queue list follows the queue.
         scope.launch {
             app.repository.queue.distinctUntilChanged(CarActions::sameCarQueue).collect {
                 library.saveMissingCovers(it)
+                librarySession.notifyChildrenChanged(CarLibrary.QUEUE_ID, it.size, null)
             }
         }
         // Leaving the car pauses playback, so it doesn't go on from the phone's speaker; an episode getting ready to
