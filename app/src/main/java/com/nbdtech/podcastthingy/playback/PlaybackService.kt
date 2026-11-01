@@ -133,9 +133,12 @@ class PlaybackService : MediaLibraryService() {
                 ),
             ),
         )
+        // No position updates every few seconds while playing: Android Auto takes each one as a new playback state and
+        // scrolls its queue back to the top. Controllers work out the position from the last state anyway.
         val librarySession = MediaLibrarySession.Builder(this, queueRulesPlayer, library)
             .setSessionActivity(openApp)
             .setBitmapLoader(coverLoader)
+            .setPeriodicPositionUpdateEnabled(false)
             .build()
         session = librarySession
         library.start(librarySession)
