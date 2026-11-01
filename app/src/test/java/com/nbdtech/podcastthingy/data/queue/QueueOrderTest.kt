@@ -20,16 +20,12 @@ class QueueOrderTest {
         items: List<QueueItem>,
         spacing: Int = 3,
         currentEpisode: String? = null,
-        skipped: List<String> = emptyList(),
-        pushDown: Int = 3,
     ): List<String> {
         val ids = names.entries.associate { (id, name) -> name to id }
         val result = QueueOrder.order(
             items = items,
             spacing = spacing,
             currentEpisodeId = currentEpisode?.let { ids.getValue(it) },
-            skippedEpisodeIds = skipped.map { ids.getValue(it) },
-            pushDown = pushDown,
         )
         return result.map { names.getValue(it) }
     }
@@ -88,69 +84,17 @@ class QueueOrderTest {
     }
 
     @Test
-    fun skippedEpisodeIsPushedDownThreePlaces() {
-        assertEquals(
-            listOf("B1", "C1", "D1", "A1", "E1"),
-            order(queue("A1", "B1", "C1", "D1", "E1"), skipped = listOf("A1")),
-        )
-    }
-
-    @Test
-    fun skipPushDownIsConfigurable() {
-        assertEquals(
-            listOf("B1", "A1", "C1", "D1"),
-            order(queue("A1", "B1", "C1", "D1"), skipped = listOf("A1"), pushDown = 1),
-        )
-    }
-
-    @Test
-    fun skippedEpisodeNearTheEndGoesLast() {
-        assertEquals(listOf("A1", "C1", "B1"), order(queue("A1", "B1", "C1"), skipped = listOf("B1")))
-    }
-
-    @Test
-    fun skipIgnoresSpacing() {
-        assertEquals(
-            listOf("B1", "C1", "A2", "A1", "D1"),
-            order(queue("A1", "A2", "B1", "C1", "D1"), skipped = listOf("A1")),
-        )
-    }
-
-    @Test
-    fun skipsApplyInTheOrderTheyHappened() {
-        // Skipping A1 gives B1 C1 D1 A1 E1; then skipping B1 (now first) gives C1 D1 A1 B1 E1.
-        assertEquals(
-            listOf("C1", "D1", "A1", "B1", "E1"),
-            order(queue("A1", "B1", "C1", "D1", "E1"), skipped = listOf("A1", "B1")),
-        )
-    }
-
-    @Test
-    fun currentEpisodeStaysOnTopEvenIfSkippedEarlier() {
-        assertEquals(
-            listOf("A1", "B1", "C1", "D1"),
-            order(queue("A1", "B1", "C1", "D1"), currentEpisode = "A1", skipped = listOf("A1")),
-        )
-    }
-
-    @Test
-    fun skippedEpisodesNoLongerQueuedAreIgnored() {
-        val items = queue("A1", "B1")
-        assertEquals(listOf(1L, 2L), QueueOrder.order(items, 3, null, listOf(99L), 3))
-    }
-
-    @Test
     fun episodesWithoutDateGoLast() {
         val items = listOf(
             QueueItem(id = 1, podcastId = 1, publishedAt = null),
             QueueItem(id = 2, podcastId = 2, publishedAt = 500),
             QueueItem(id = 3, podcastId = 3, publishedAt = 100),
         )
-        assertEquals(listOf(3L, 2L, 1L), QueueOrder.order(items, 3, null, emptyList(), 3))
+        assertEquals(listOf(3L, 2L, 1L), QueueOrder.order(items, 3, null))
     }
 
     @Test
     fun emptyQueue() {
-        assertEquals(emptyList<Long>(), QueueOrder.order(emptyList(), 3, null, emptyList(), 3))
+        assertEquals(emptyList<Long>(), QueueOrder.order(emptyList(), 3, null))
     }
 }

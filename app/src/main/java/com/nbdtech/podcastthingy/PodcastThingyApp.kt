@@ -84,7 +84,7 @@ class PodcastThingyApp : Application() {
     }
 
     /** Plays episodes following the queue rules; shared by the UI and the playback service. */
-    val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, playbackPrefs, CoverUris(this)) }
+    val queuePlayer: QueuePlayer by lazy { QueuePlayer(repository, CoverUris(this)) }
 
     val playback: PlaybackConnection by lazy { PlaybackConnection(this, queuePlayer, playbackPrefs, appScope) }
 

@@ -149,13 +149,13 @@ class PlaybackConnection(
     }
 
     /** Previous: the previously played episode comes back to the top and plays. */
-    fun previous(episodeId: Long) {
-        launch { queuePlayer.previous(it, episodeId) }
+    fun previous() {
+        launch { queuePlayer.previous(it) }
     }
 
     /** Not interested: [episodeId] is marked played, leaves the queue, and the next episode plays. */
     fun notInterested(episodeId: Long) {
-        launch { queuePlayer.finish(it, episodeId) }
+        launch { queuePlayer.finish(it, episodeId, playedToEnd = false) }
     }
 
     fun setSpeed(speed: Float) {

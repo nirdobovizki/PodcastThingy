@@ -40,7 +40,7 @@ export JAVA_HOME="C:/Program Files/Android/openjdk/jdk-21.0.8"
 
 **Data (`data/`).**
 - `PodcastRepository` is the single facade over the Room DAO, OkHttp, the episode files (`filesDir/episodes`) and the covers (`CoverStore`).
-- `repository.queue` combines the DB queue with `PlaybackPrefs` (the current episode and the skipped episodes) and orders it with `data/queue/QueueOrder`.
+- `repository.queue` combines the DB queue with the order stored in `PlaybackPrefs`. The first episode is the current one. `data/queue/QueueEdits` changes the stored order and the played list (Next, Previous, finish, play), and only a new download recalculates it with `QueueOrder`.
 - `playerEpisode` is the first item in the queue. The Player, the Mini player, the widget and the car all show it.
 - Settings use DataStore (`SettingsPrefs` → `AppSettings`, `PlaybackPrefs`, `NightlyPrefs`).
 - Room is at version 8 and uses only `AutoMigration`s, with schemas exported to `app/schemas/`. Any entity change needs the version bumped and a new `AutoMigration` added.
@@ -50,7 +50,7 @@ export JAVA_HOME="C:/Program Files/Android/openjdk/jdk-21.0.8"
   - `NightlyWorker` reschedules itself.
   - `DownloadWorker` refreshes the feeds and downloads.
   - `LoudnessWorker` measures episodes after they download.
-- Pure decision logic lives in `*Rules` / `*Outcome` objects (`DownloadRules`, `NightlyOutcome`, `RestorePlan`, `QueueNavigation`, `PlaybackRules`, `CarActions`). These are what the unit tests cover. Keep new decision logic in that style so it stays testable.
+- Pure decision logic lives in `*Rules` / `*Outcome` objects (`DownloadRules`, `NightlyOutcome`, `RestorePlan`, `QueueEdits`, `PlaybackRules`, `CarActions`). These are what the unit tests cover. Keep new decision logic in that style so it stays testable.
 
 **Playback (`playback/`). This is the part that spans the most files.**
 - `PlaybackService` is a Media3 `MediaLibraryService`. It owns the `ExoPlayer`, which is built with `NormalizingRenderersFactory` so `NormalizingAudioProcessor` (gain plus `Limiter`) sits in the audio pipeline. The service also saves the position every 5 s and publishes `NowPlaying` for the widget.

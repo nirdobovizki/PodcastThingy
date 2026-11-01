@@ -24,7 +24,6 @@ data class PlayableEpisode(val item: MediaItem, val positionMs: Long)
  */
 class QueuePlayer(
     private val repository: PodcastRepository,
-    private val prefs: PlaybackPrefs,
     private val coverUris: CoverUris,
 ) {
 
@@ -81,7 +80,7 @@ class QueuePlayer(
 
     /**
      * Puts the episode in the player, paused at its saved position, unless it's already there. The episode it
-     * replaces goes into the history Previous uses, unless [recordHistory] is false. Returns false when the episode
+     * replaces goes into the played list Previous uses, unless [recordHistory] is false. Returns false when the episode
      * can't be played (it doesn't exist or isn't downloaded). The episode plays once it's there when it was asked to
      * play meanwhile (see [play]).
      */
@@ -89,7 +88,7 @@ class QueuePlayer(
         if (loadedEpisodeId(player) == episodeId.toString()) {
             // An episode getting ready meanwhile stops, and this one, still in the player, is the current one again.
             loads.request(episodeId)
-            if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
+            repository.makeCurrent(episodeId, addReplacedToPlayed = false)
             // Playing it failed (or it was stopped): it's tried again. While another episode got ready to play, the
             // session reported buffering, so the error is checked too.
             if (player.playbackState == Player.STATE_IDLE || player.playerError != null) player.prepare()
@@ -105,8 +104,7 @@ class QueuePlayer(
             val loaded = loads.run(episodeId) {
                 // Loaded by an earlier request meanwhile.
                 if (loadedEpisodeId(player) == episodeId.toString()) return@run true
-                val currentEpisodeId = player.currentMediaItem?.mediaId?.toLongOrNull()
-                val playable = prepare(currentEpisodeId, episodeId, recordHistory) { placeholder ->
+                val playable = prepare(episodeId, recordHistory) { placeholder ->
                     showWhileMeasuring(player, placeholder)
                 } ?: return@run false
                 player.setMediaItem(playable.item, playable.positionMs)
@@ -153,7 +151,7 @@ class QueuePlayer(
      * [player] itself (the car choosing an episode, or resuming playback). Like [load], the episode in the player
      * stops at once and the spinner shows while it gets ready, one load at a time, and a play from outside the app
      * meanwhile waits for it. The episode it replaces goes into
-     * the history Previous uses unless [recordHistory] is false. Null when the episode can't be played, or another
+     * the played list Previous uses unless [recordHistory] is false. Null when the episode can't be played, or another
      * episode was asked for meanwhile. The episode already in the player goes on from where it is.
      */
     suspend fun prepareForSession(player: Player, episodeId: Long, recordHistory: Boolean): PlayableEpisode? {
@@ -162,7 +160,7 @@ class QueuePlayer(
             // As in [load]: an episode getting ready meanwhile stops, and this one is the current one again. Its saved
             // position can be seconds old.
             loads.request(episodeId)
-            if (prefs.currentEpisodeId.first() != episodeId) prefs.setCurrentEpisodeId(episodeId)
+            repository.makeCurrent(episodeId, addReplacedToPlayed = false)
             return PlayableEpisode(loaded, player.currentPosition)
         }
         player.pause()
@@ -174,7 +172,7 @@ class QueuePlayer(
         var playable: PlayableEpisode? = null
         try {
             playable = loads.run(episodeId) {
-                prepare(player.currentMediaItem?.mediaId?.toLongOrNull(), episodeId, recordHistory) { placeholder ->
+                prepare(episodeId, recordHistory) { placeholder ->
                     showWhileMeasuring(player, placeholder)
                 }
             }
@@ -191,13 +189,12 @@ class QueuePlayer(
     }
 
     /**
-     * The episode as a media item at its saved position, made the current episode. [currentEpisodeId] is the
-     * episode it replaces, which goes into the history Previous uses unless [recordHistory] is false. Null when the
+     * The episode as a media item at its saved position, made the current episode (the first in the queue). The
+     * episode it replaces goes into the played list Previous uses unless [recordHistory] is false. Null when the
      * episode can't be played. An episode that isn't measured yet is given to [onMeasuring] first, as a placeholder
      * that can't be played.
      */
     private suspend fun prepare(
-        currentEpisodeId: Long?,
         episodeId: Long,
         recordHistory: Boolean,
         onMeasuring: (PlayableEpisode) -> Unit = {},
@@ -205,9 +202,7 @@ class QueuePlayer(
         val episode = repository.episodeWithPodcast(episodeId) ?: return null
         if (episode.episode.filePath == null) return null
         // Made the current episode first, so the Player shows it while its loudness is measured.
-        val replaced = currentEpisodeId ?: prefs.currentEpisodeId.first()
-        if (recordHistory && replaced != null && replaced != episodeId) repository.addToHistory(replaced)
-        prefs.setCurrentEpisodeId(episodeId)
+        repository.makeCurrent(episodeId, addReplacedToPlayed = recordHistory)
         // Not measured yet: measured now, from its start, so it doesn't play at its own level.
         val loudness = episode.episode.loudnessLufs ?: run {
             mediaItem(episode, loudnessLufs = null, placeholder = true)
@@ -224,17 +219,16 @@ class QueuePlayer(
         play(player, nextEpisodeId)
     }
 
-    /** The episode finished, or not interested: it's marked played and the next one plays. */
-    suspend fun finish(player: Player, episodeId: Long) {
-        playAfterFinishing(player, markFinished(episodeId))
+    /**
+     * The episode played to the end ([playedToEnd]), or not interested: it's marked played and the next one plays.
+     */
+    suspend fun finish(player: Player, episodeId: Long, playedToEnd: Boolean) {
+        playAfterFinishing(player, markFinished(episodeId, playedToEnd))
     }
 
     // Returns the episode that plays next, already the current one, so the Player goes straight to it.
-    private suspend fun markFinished(episodeId: Long): Long? {
-        val nextEpisodeId = repository.finishEpisode(episodeId)
-        repository.addToHistory(episodeId)
-        return nextEpisodeId
-    }
+    private suspend fun markFinished(episodeId: Long, playedToEnd: Boolean): Long? =
+        repository.finishEpisode(episodeId, playedToEnd)
 
     private suspend fun playAfterFinishing(player: Player, nextEpisodeId: Long?) {
         if (nextEpisodeId != null) {
@@ -247,8 +241,8 @@ class QueuePlayer(
     }
 
     /** Previous: the previously played episode comes back to the top of the queue and plays. */
-    suspend fun previous(player: Player, currentEpisodeId: Long?) {
-        val previousEpisodeId = repository.previousEpisode(currentEpisodeId) ?: return
+    suspend fun previous(player: Player) {
+        val previousEpisodeId = repository.previousEpisode() ?: return
         play(player, previousEpisodeId, recordHistory = false)
     }
 
@@ -264,7 +258,7 @@ class QueuePlayer(
     /** Previous from the car, the notification or a headset, from the episode in [player] (see [sessionEpisodeId]). */
     suspend fun previousFromSession(player: Player) {
         val previousEpisodeId = sessionNavigation.withLock {
-            repository.previousEpisode(sessionEpisodeId(player))
+            repository.previousEpisode()
         } ?: return
         play(player, previousEpisodeId, recordHistory = false)
     }
@@ -272,7 +266,7 @@ class QueuePlayer(
     /** Not interested from the car, for the episode in [player] (see [sessionEpisodeId]). */
     suspend fun notInterestedFromSession(player: Player) {
         val nextEpisodeId = sessionNavigation.withLock {
-            markFinished(sessionEpisodeId(player) ?: return)
+            markFinished(sessionEpisodeId(player) ?: return, playedToEnd = false)
         }
         playAfterFinishing(player, nextEpisodeId)
     }

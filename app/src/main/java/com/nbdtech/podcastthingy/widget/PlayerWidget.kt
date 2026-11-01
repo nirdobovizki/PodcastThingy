@@ -81,9 +81,9 @@ class PlayerWidget : AppWidgetProvider() {
                         app.queuePlayer.play(controller, episodeId)
                     }
                 }
-                ACTION_PREVIOUS -> app.queuePlayer.previous(controller, episodeId)
+                ACTION_PREVIOUS -> app.queuePlayer.previous(controller)
                 ACTION_NEXT -> app.queuePlayer.next(controller, episodeId)
-                ACTION_NOT_INTERESTED -> app.queuePlayer.finish(controller, episodeId)
+                ACTION_NOT_INTERESTED -> app.queuePlayer.finish(controller, episodeId, playedToEnd = false)
             }
         } finally {
             controller.release()

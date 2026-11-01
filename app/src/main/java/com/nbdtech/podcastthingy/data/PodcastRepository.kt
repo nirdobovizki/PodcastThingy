@@ -22,9 +22,9 @@ import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
 import com.nbdtech.podcastthingy.data.feed.ParsedFeed
 import com.nbdtech.podcastthingy.data.feed.RssParser
 import com.nbdtech.podcastthingy.data.feed.SamePodcast
+import com.nbdtech.podcastthingy.data.queue.QueueEdits
 import com.nbdtech.podcastthingy.data.queue.QueueItem
-import com.nbdtech.podcastthingy.data.queue.QueueNavigation
-import com.nbdtech.podcastthingy.data.queue.QueueOrder
+import com.nbdtech.podcastthingy.data.queue.QueueState
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.CancellationException
@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -67,6 +69,9 @@ class PodcastRepository(
         const val LOUDNESS_ESTIMATE_SECONDS = 180.0
     }
 
+    // Changes to the queue's order and the played list happen one at a time, each from the latest of both.
+    private val queueEdits = Mutex()
+
     /** Subscribed podcasts only. */
     val podcasts: Flow<List<PodcastEntity>> = dao.observePodcasts()
 
@@ -75,24 +80,16 @@ class PodcastRepository(
     val subscribedFeedUrls: Flow<Set<String>> = dao.observeFeedUrls().map { it.toSet() }
 
     /**
-     * The queue in playback order, recalculated whenever it changes, with the current episode pinned on top and
-     * episodes skipped with Next pushed down. A queued episode whose file is missing leaves the queue, except the one
-     * on top: the Player shows it with an error instead.
+     * The queue in its stored order (spec: Queue), the current episode first. A queued episode whose file is missing
+     * leaves the queue, except the one on top: the Player shows it with an error instead.
      */
     val queue: Flow<List<QueueEpisode>> = combine(
         dao.observeQueueEpisodes(),
-        playbackPrefs.currentEpisodeId,
-        playbackPrefs.skippedEpisodeIds,
+        playbackPrefs.queue,
         settingsPrefs.settings,
-    ) { episodes, currentEpisodeId, skippedEpisodeIds, settings ->
+    ) { episodes, stored, settings ->
         val byId = episodes.associateBy { it.episode.id }
-        val order = QueueOrder.order(
-            queueItems(episodes),
-            settings.queueSpacing,
-            currentEpisodeId,
-            skippedEpisodeIds,
-            settings.skipPushDown,
-        )
+        val order = QueueEdits.arrange(stored, queueItems(episodes), settings.queueSpacing)
         val ordered = order.map { id -> byId.getValue(id) }
         removeMissingFiles(ordered.drop(1))
         ordered
@@ -112,55 +109,61 @@ class PodcastRepository(
         dao.savePositionUnlessPlayed(episodeId, positionMs)
     }
 
-    /** Next: [currentEpisodeId] stays queued but is pushed down. Returns the episode to play, or null for none. */
-    suspend fun skipToNext(currentEpisodeId: Long): Long? {
-        val settings = settingsPrefs.settings.first()
-        val result = QueueNavigation.next(
-            queueItems(dao.observeQueueEpisodes().first()),
-            currentEpisodeId,
-            playbackPrefs.skippedEpisodeIds.first(),
-            settings.queueSpacing,
-            settings.skipPushDown,
-        )
-        playbackPrefs.setSkippedEpisodeIds(result.skipped)
-        return result.nextEpisodeId
+    /**
+     * Next: [currentEpisodeId] stays queued but is pushed down. Returns the episode to play, or null, changing
+     * nothing, when it's the only episode in the queue (or no longer the current one).
+     */
+    suspend fun skipToNext(currentEpisodeId: Long): Long? = queueEdits.withLock {
+        val result = QueueEdits.next(queueState(), currentEpisodeId, settingsPrefs.settings.first().skipPushDown)
+            ?: return null
+        playbackPrefs.setQueue(result.queue, result.played)
+        result.queue.first()
     }
 
     /**
-     * The episode finished, or the user isn't interested: it's marked played and leaves the queue. Returns the
-     * episode to play next, already made the current episode, or null when the queue is empty.
+     * The episode played to the end ([playedToEnd]), or the user isn't interested: it's marked played and leaves
+     * the queue. Returns the episode to play next, now the first in the queue, or null when the queue is empty.
      */
-    suspend fun finishEpisode(episodeId: Long): Long? {
-        // The next episode is chosen while the finished one is still queued, so spacing counts it.
-        val items = queueItems(dao.observeQueueEpisodes().first())
-        val skipped = playbackPrefs.skippedEpisodeIds.first()
-        val settings = settingsPrefs.settings.first()
-        val nextEpisodeId =
-            QueueNavigation.afterFinishing(items, episodeId, skipped, settings.queueSpacing, settings.skipPushDown)
-        // Made current before the finished episode leaves the queue, so the queue never shows another one on top.
-        if (nextEpisodeId != null) playbackPrefs.setCurrentEpisodeId(nextEpisodeId)
+    suspend fun finishEpisode(episodeId: Long, playedToEnd: Boolean): Long? = queueEdits.withLock {
+        val result = QueueEdits.finish(queueState(), episodeId)
+        // Marked played before the stored order drops it: an episode missing from the stored order would show last.
         dao.setPlayed(episodeId, true, System.currentTimeMillis())
-        // Previous starts it again from the beginning.
-        dao.savePosition(episodeId, 0)
-        return nextEpisodeId
+        // Previous starts it again from the beginning; not interested keeps where it stopped.
+        if (playedToEnd) dao.savePosition(episodeId, 0)
+        playbackPrefs.setQueue(result.queue, result.played)
+        result.queue.firstOrNull()
     }
 
     /**
-     * Previous: the most recently played episode still on the device. It's marked not played if it was played, so
-     * it rejoins the queue (on top, once it's the current episode). Returns null when there's nothing to go back to.
+     * Previous: the most recently played episode still on the device becomes the first in the queue. It's marked
+     * not played if it was played, so it rejoins the queue. Returns null when there's nothing to go back to.
      */
-    suspend fun previousEpisode(currentEpisodeId: Long?): Long? {
+    suspend fun previousEpisode(): Long? = queueEdits.withLock {
         val available = dao.downloadedEpisodeIds().toSet()
-        val result = QueueNavigation.previous(playbackPrefs.history.first(), currentEpisodeId, available)
-        playbackPrefs.setHistory(result.history)
-        val previousEpisodeId = result.previousEpisodeId ?: return null
+        val result = QueueEdits.previous(queueState(), available)
+        // Stored before it's marked not played, so it rejoins the queue on top.
+        playbackPrefs.setQueue(result.state.queue, result.state.played)
+        val previousEpisodeId = result.episodeId ?: return null
         dao.setPlayed(previousEpisodeId, false, playedAt = null)
-        return previousEpisodeId
+        previousEpisodeId
     }
 
-    /** Records that [episodeId] was playing before another episode took its place, for Previous. */
-    suspend fun addToHistory(episodeId: Long) {
-        playbackPrefs.setHistory(QueueNavigation.addToHistory(playbackPrefs.history.first(), episodeId))
+    /**
+     * Playing a chosen episode: it becomes the first in the queue. The episode it replaces, now second, goes into
+     * the played list Previous uses, unless [addReplacedToPlayed] is false.
+     */
+    suspend fun makeCurrent(episodeId: Long, addReplacedToPlayed: Boolean) = queueEdits.withLock {
+        val state = queueState()
+        val played = QueueEdits.play(state, episodeId)
+        val result = if (addReplacedToPlayed) played else played.copy(played = state.played)
+        if (result != state) playbackPrefs.setQueue(result.queue, result.played)
+    }
+
+    // The queue as it is now, and the played list.
+    private suspend fun queueState(): QueueState {
+        val items = queueItems(dao.observeQueueEpisodes().first())
+        val queue = QueueEdits.arrange(playbackPrefs.queue.first(), items, settingsPrefs.settings.first().queueSpacing)
+        return QueueState(queue, playbackPrefs.history.first())
     }
 
     /** "Download again" for an episode whose file is missing. */
@@ -185,8 +188,18 @@ class PodcastRepository(
         dao.setPlayed(episodeId, true, System.currentTimeMillis())
     }
 
-    /** Undo of [removeFromQueue]: the recalculated order puts the episode back where it was. */
-    suspend fun restoreToQueue(episodeId: Long) {
+    /** Undo of [removeFromQueue]: the episode goes back to [position], where it was. */
+    suspend fun restoreToQueue(episodeId: Long, position: Int) = queueEdits.withLock {
+        val state = queueState()
+        // Stored before it's marked not played, so it rejoins the queue there.
+        playbackPrefs.setQueue(QueueEdits.insert(state.queue, episodeId, position), state.played)
+        dao.setPlayed(episodeId, false, playedAt = null)
+    }
+
+    /** Mark as not played (Episode List): the episode goes to the end of the queue. */
+    suspend fun markNotPlayed(episodeId: Long) = queueEdits.withLock {
+        val state = queueState()
+        playbackPrefs.setQueue(QueueEdits.addToEnd(state.queue, episodeId), state.played)
         dao.setPlayed(episodeId, false, playedAt = null)
     }
 
@@ -468,10 +481,17 @@ class PodcastRepository(
             false
         }
         if (succeeded) {
-            dao.setDownloaded(episode.id, file.absolutePath)
+            // A new download recalculates the queue's order, the current episode staying first. Stored before the
+            // episode joins the queue, so it shows in its place at once.
+            queueEdits.withLock {
+                val state = queueState()
+                val items = queueItems(dao.observeQueueEpisodes().first())
+                    .filter { it.id != episode.id } + QueueItem(episode.id, episode.podcastId, episode.publishedAt)
+                val spacing = settingsPrefs.settings.first().queueSpacing
+                playbackPrefs.setQueue(QueueEdits.recalculate(state.queue, items, spacing), state.played)
+                dao.setDownloaded(episode.id, file.absolutePath)
+            }
             dao.setPodcastDownloadFailed(episode.podcastId, false)
-            // New downloads end skips: the queue is recalculated from the plain rules.
-            playbackPrefs.setSkippedEpisodeIds(emptyList())
             // The episode's own cover is saved with it; without one it shows the podcast's.
             val artworkUrl = episode.artworkUrl
             if (artworkUrl != null) {

@@ -92,7 +92,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState != Player.STATE_ENDED) return
                 val episodeId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-                scope.launch { app.queuePlayer.finish(player, episodeId) }
+                scope.launch { app.queuePlayer.finish(player, episodeId, playedToEnd = true) }
             }
 
             override fun onPositionDiscontinuity(

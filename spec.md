@@ -21,8 +21,8 @@ Main screen. Available on both phone and Android Auto, with different control se
 **Shown on both:**
 
 - Podcast name, episode name, cover image
-- Prev / next episode. "Next" moves to the next episode in the queue, leaving the current one in the queue (not marked played). "Prev" goes to the previously played episode: if it is still in the queue it is moved to the top; if not, it is added at the top
-- Skip forward 30s / skip backward 10s (each independently configurable)
+- Prev / next episode (see Queue for exactly how each changes the queue). "Next" plays the second episode in the queue, leaving the current one in the queue (not marked played). "Prev" goes back to the previously played episode
+- Skip forward 30s / skip backward 10s (each independently configurable). Skipping forward past the end of the episode counts as playing it to the end; skipping backward past its beginning plays it from the start
 - Progress bar showing episode length and time remaining
 - Playback speed control — a single button that cycles through a fixed list: 1×, 1.5×, 2×, 2.5×, 3×. Speed is global, not per podcast
 - "Not interested" button (removes the episode from the queue and marks it as played)
@@ -75,13 +75,23 @@ Shows all downloaded episodes in playback order. Available on both phone and And
 
 **Ordering rules:**
 
+The app keeps the queue in order, and the last 3 played episodes (the played list), across restarts. The first episode in the queue is always the current episode.
+
+Recalculation — only when new episodes download (nightly, Download now, from the Episode List or Search, or restoring a backup). The current episode stays first; the rest is put in order by these rules:
+
 - Base order: oldest to newest.
-- Same-podcast spacing: if two episodes from the same podcast would appear within 3 (configurable) slots of each other, the newer one is pushed down to create that spacing, so each podcast's episodes stay oldest first. With only 3 podcasts remaining, this naturally alternates 1-2-3-1-2-3; with 2, it alternates 1-2-1-2; with 1, episodes from it just sit together.
-- The currently playing episode is always pinned at the top of the list.
-- Skipped episodes (via "next" in the player) are pushed down 3 places, regardless of same-podcast spacing rules.
-- The order is recalculated from these rules whenever episodes are added to or removed from the queue; a skip lasts until the next recalculation.
-- Manually downloaded episodes (from the Episode List screen) are inserted using the same normal ordering rules as any other downloaded episode.
-- An episode that finishes playing normally is marked as played and removed from the queue — the same removal behavior as "not interested."
+- Same-podcast spacing: if two episodes from the same podcast would appear within 3 (configurable) slots of each other, the newer one is pushed down to create that spacing, so each podcast's episodes stay oldest first. The current episode counts for spacing. With only 3 podcasts remaining, this naturally alternates 1-2-3-1-2-3; with 2, it alternates 1-2-1-2; with 1, episodes from it just sit together.
+
+Otherwise the queue changes only as follows; nothing else moves:
+
+- **Played to the end, or "not interested":** the episode is marked as played, leaves the queue and is added to the end of the played list. The new first episode in the queue plays; if the queue is now empty, the empty queue shows.
+- **Next:** the current episode is pushed down 3 (configurable) places in the queue (to the end if the queue is shorter) and added to the end of the played list, and the new first episode plays. With only one episode in the queue, Next does nothing.
+- So Next, "not interested" and playing to the end always play the episode that was second in the queue.
+- **Previous:** episodes no longer on the device (and the current episode) are first dropped from the played list; if it is then empty, Previous does nothing. Otherwise the last episode in the played list leaves the list and becomes the first in the queue (moving from where it was if it is still queued; marked as not played if it was played). It plays from where it stopped, or from the beginning if it was played to the end. The episode that was playing becomes second.
+- **Playing a chosen episode** (tapping it in the Queue or Android Auto, or Play on the Episode List): the episode becomes the first in the queue (moving from where it was, or, if it was not queued, inserted at the top so everything moves down one place). The episode that was playing becomes second and is added to the end of the played list.
+- **Mark as not played** (Episode List): the episode is added at the end of the queue.
+- **Delete** (Queue), **skip** (Episode List), **skip all** (Podcasts), unsubscribing, or a missing file: the episodes leave the queue.
+- Adding to the played list moves an episode already in it to the end. When the list grows beyond 3, its oldest episode is dropped.
 
 **Actions:**
 
@@ -94,7 +104,7 @@ Shows all downloaded episodes in playback order. Available on both phone and And
 - The automatically-ordered list itself renders fine as a standard browsable list; tapping an item to jump to it is supported.
 - The queue view on the Android Auto playing screen shows the same whole queue, the current episode first; tapping an episode there plays it too.
 - No manual drag-to-reorder or swipe gestures — Android Auto list items only support tap-to-select plus, at most, one secondary action icon per row.
-- Visual richness is limited to icon + title + subtitle per row; there's no way to visually explain *why* an episode was reordered (e.g., pushed down for spacing or for being skipped) — Auto just shows the final order.
+- Visual richness is limited to icon + title + subtitle per row; there's no way to visually explain *why* an episode was reordered (e.g., pushed down for spacing or by Next) — Auto just shows the final order.
 
 ## Screen: Podcasts (phone-only)
 
@@ -272,4 +282,5 @@ The mockups are on the [design canvas](https://claude.ai/artifact/5UbmF3QGHgKpq1
 ## Open questions / deferred decisions
 
 - [x] Android Auto custom-action icon allocation (skip-forward, skip-backward, speed, not-interested) — priority order for direct icon vs. overflow. Decided: configurable with the Android Auto priority setting.
+- [ ] Reconsider where "Mark as not played" (Episode List) puts the episode in the queue — for now, at the end.
 - [ ] Volume normalization implementation approach (e.g., per-episode loudness analysis at download time vs. real-time dynamic normalization) — a technical design decision, not a spec/UI one.

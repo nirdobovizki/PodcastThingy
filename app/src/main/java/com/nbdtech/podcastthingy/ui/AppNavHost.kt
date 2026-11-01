@@ -259,7 +259,7 @@ fun AppNavHost(
                         onSeekForward = { episodeId -> playback.seekForward(episodeId, settings.skipForwardSeconds) },
                         onSeekTo = playback::seekTo,
                         onCycleSpeed = { playback.setSpeed(PlaybackRules.nextSpeed(speed)) },
-                        onPrevious = playback::previous,
+                        onPrevious = { playback.previous() },
                         onNext = playback::next,
                         onNotInterested = playback::notInterested,
                         onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
@@ -314,7 +314,7 @@ fun AppNavHost(
                                 playback.play(episodeId)
                             }
                         },
-                        onMarkNotPlayed = { episodeId -> scope.launch { repository.setPlayed(episodeId, false) } },
+                        onMarkNotPlayed = { episodeId -> scope.launch { repository.markNotPlayed(episodeId) } },
                         // Same as removing it from the Queue: it's marked as played.
                         onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
                         onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
@@ -330,7 +330,9 @@ fun AppNavHost(
                         onBack = goBack,
                         onDownloadNow = downloadNow,
                         onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
-                        onUndoRemove = { episodeId -> scope.launch { repository.restoreToQueue(episodeId) } },
+                        onUndoRemove = { episodeId, position ->
+                            scope.launch { repository.restoreToQueue(episodeId, position) }
+                        },
                         // Playing from the Queue stays on the Queue.
                         onPlay = playback::play,
                     )

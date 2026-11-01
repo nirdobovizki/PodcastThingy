@@ -71,7 +71,7 @@ fun QueueScreen(
     onBack: () -> Unit,
     onDownloadNow: () -> Unit,
     onRemove: (episodeId: Long) -> Unit,
-    onUndoRemove: (episodeId: Long) -> Unit,
+    onUndoRemove: (episodeId: Long, position: Int) -> Unit,
     onPlay: (episodeId: Long) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -79,6 +79,8 @@ fun QueueScreen(
     val removedMessage = stringResource(R.string.queue_removed)
     val undoLabel = stringResource(R.string.undo)
     val remove: (QueueEpisode) -> Unit = { item ->
+        // Undo puts it back where it was.
+        val position = queue.indexOf(item)
         onRemove(item.episode.id)
         // Only the latest removal can be undone.
         snackbarHostState.currentSnackbarData?.dismiss()
@@ -88,7 +90,7 @@ fun QueueScreen(
                 actionLabel = undoLabel,
                 duration = SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed) onUndoRemove(item.episode.id)
+            if (result == SnackbarResult.ActionPerformed) onUndoRemove(item.episode.id, position)
         }
     }
 
