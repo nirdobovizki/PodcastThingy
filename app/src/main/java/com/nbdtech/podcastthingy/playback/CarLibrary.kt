@@ -2,7 +2,6 @@ package com.nbdtech.podcastthingy.playback
 
 import android.content.Context
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -63,15 +62,6 @@ class CarLibrary(
     private var buttons: List<CommandButton> = emptyList()
     private var settings = AppSettings()
 
-    // When the car last connected, and whether its resume request since then was ignored, for telling its own resume
-    // request from the driver's.
-    private var carConnectedAt = 0L
-    private var carPlayIgnored = false
-
-    // The car's connections now, and when one last ended, for telling the car connecting from it reconnecting.
-    private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
-    private var carLeftAt: Long? = null
-
     // Podcasts whose cover was asked to be saved (see saveMissingCovers).
     private val coversRequested = mutableSetOf<Long>()
 
@@ -100,46 +90,22 @@ class CarLibrary(
     }
 
     /**
-     * The car connected (spec: Android Auto): the Player's episode is loaded where it stopped, and plays when
-     * Auto-play on Android Auto is on, or stays paused when it's off, whatever was playing when the car disconnected.
-     * Not when the car, already connected, connects again (see [CarActions.carConnecting]).
+     * The car connected (spec: Android Auto): the car shows the Player's episode, loaded where it stopped into an
+     * empty player. Whether it plays is up to the car. An episode already in the player is left alone: Android Auto
+     * also reconnects an idle connection on its next command, and that command (a pause, a next) is the driver's.
      */
     override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
         if (!CarActions.isCar(controller.packageName)) return
-        val otherCarControllers = carControllers.size
-        carControllers.add(controller)
-        val now = SystemClock.elapsedRealtime()
-        if (!CarActions.carConnecting(otherCarControllers, carLeftAt?.let { now - it })) return
-        carConnectedAt = now
-        carPlayIgnored = false
+        val loaded = player.currentMediaItem
+        if (loaded != null) {
+            coverUris.grantTo(controller.packageName, loaded.mediaMetadata.artworkUri)
+            return
+        }
         scope.launch {
             val episodeId = repository.playerEpisode.first()?.episode?.id ?: return@launch
             if (!queuePlayer.load(player, episodeId, recordHistory = false)) return@launch
             coverUris.grantTo(controller.packageName, player.currentMediaItem?.mediaMetadata?.artworkUri)
-            if (settingsPrefs.settings.first().autoPlayOnAndroidAuto) player.play() else player.pause()
         }
-    }
-
-    override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
-        if (carControllers.remove(controller)) carLeftAt = SystemClock.elapsedRealtime()
-    }
-
-    // With Auto-play on Android Auto off, the car's own attempt to resume right after connecting is ignored.
-    override fun onPlayerCommandRequest(
-        session: MediaSession,
-        controller: MediaSession.ControllerInfo,
-        playerCommand: Int,
-    ): Int {
-        val ignore = CarActions.isCar(controller.packageName) &&
-            playerCommand == Player.COMMAND_PLAY_PAUSE &&
-            CarActions.ignorePlay(
-                settings.autoPlayOnAndroidAuto,
-                SystemClock.elapsedRealtime() - carConnectedAt,
-                player.isPlaying,
-                carPlayIgnored,
-            )
-        if (ignore) carPlayIgnored = true
-        return if (ignore) SessionError.ERROR_NOT_SUPPORTED else SessionResult.RESULT_SUCCESS
     }
 
     override fun onCustomCommand(

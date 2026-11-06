@@ -63,7 +63,6 @@ export JAVA_HOME="C:/Program Files/Android/openjdk/jdk-21.0.8"
   - Android Auto browsing (root → Queue → episodes)
   - `onSetMediaItems` and `onPlaybackResumption`
   - the custom actions (skip, speed, not interested), ordered by the Android Auto priority setting
-  - auto-play on connect
 - `CoverUris` exposes covers through the FileProvider to Android Auto and System UI.
 
 **UI (`ui/`).**

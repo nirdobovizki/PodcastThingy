@@ -20,7 +20,6 @@ class SettingsPrefs(private val context: Context) {
         val SKIP_FORWARD_SECONDS = intPreferencesKey("skipForwardSeconds")
         val SKIP_BACK_SECONDS = intPreferencesKey("skipBackSeconds")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalizeVolume")
-        val AUTO_PLAY_ON_ANDROID_AUTO = booleanPreferencesKey("autoPlayOnAndroidAuto")
         val ANDROID_AUTO_PRIORITY = stringPreferencesKey("androidAutoPriority")
         val QUEUE_SPACING = intPreferencesKey("queueSpacing")
         val SKIP_PUSH_DOWN = intPreferencesKey("skipPushDown")
@@ -45,7 +44,6 @@ class SettingsPrefs(private val context: Context) {
             skipForwardSeconds = preferences[SKIP_FORWARD_SECONDS] ?: defaults.skipForwardSeconds,
             skipBackSeconds = preferences[SKIP_BACK_SECONDS] ?: defaults.skipBackSeconds,
             normalizeVolume = preferences[NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
-            autoPlayOnAndroidAuto = preferences[AUTO_PLAY_ON_ANDROID_AUTO] ?: defaults.autoPlayOnAndroidAuto,
             androidAutoPriority = preferences[ANDROID_AUTO_PRIORITY]
                 ?.let { name -> AndroidAutoPriority.entries.firstOrNull { it.name == name } }
                 ?: defaults.androidAutoPriority,
@@ -65,7 +63,6 @@ class SettingsPrefs(private val context: Context) {
         preferences[SKIP_FORWARD_SECONDS] = settings.skipForwardSeconds
         preferences[SKIP_BACK_SECONDS] = settings.skipBackSeconds
         preferences[NORMALIZE_VOLUME] = settings.normalizeVolume
-        preferences[AUTO_PLAY_ON_ANDROID_AUTO] = settings.autoPlayOnAndroidAuto
         preferences[ANDROID_AUTO_PRIORITY] = settings.androidAutoPriority.name
         preferences[QUEUE_SPACING] = settings.queueSpacing
         preferences[SKIP_PUSH_DOWN] = settings.skipPushDown

@@ -50,7 +50,6 @@ class SettingsTest {
         assertEquals(10, settings.playedEpisodesKept)
         assertEquals(5, settings.minFreeGigabytes)
         assertEquals(true, settings.normalizeVolume)
-        assertEquals(true, settings.autoPlayOnAndroidAuto)
         assertEquals(AndroidAutoPriority.SPEED, settings.androidAutoPriority)
     }
 }

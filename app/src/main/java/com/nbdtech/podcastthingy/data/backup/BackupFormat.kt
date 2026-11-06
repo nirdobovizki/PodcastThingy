@@ -50,7 +50,6 @@ object BackupFormat {
     private const val KEY_SKIP_FORWARD_SECONDS = "skipForwardSeconds"
     private const val KEY_SKIP_BACK_SECONDS = "skipBackSeconds"
     private const val KEY_NORMALIZE_VOLUME = "normalizeVolume"
-    private const val KEY_AUTO_PLAY_ON_ANDROID_AUTO = "autoPlayOnAndroidAuto"
     private const val KEY_ANDROID_AUTO_PRIORITY = "androidAutoPriority"
     private const val KEY_QUEUE_SPACING = "queueSpacing"
     private const val KEY_SKIP_PUSH_DOWN = "skipPushDown"
@@ -141,7 +140,6 @@ object BackupFormat {
         .put(KEY_SKIP_FORWARD_SECONDS, settings.skipForwardSeconds)
         .put(KEY_SKIP_BACK_SECONDS, settings.skipBackSeconds)
         .put(KEY_NORMALIZE_VOLUME, settings.normalizeVolume)
-        .put(KEY_AUTO_PLAY_ON_ANDROID_AUTO, settings.autoPlayOnAndroidAuto)
         .put(KEY_ANDROID_AUTO_PRIORITY, settings.androidAutoPriority.name)
         .put(KEY_QUEUE_SPACING, settings.queueSpacing)
         .put(KEY_SKIP_PUSH_DOWN, settings.skipPushDown)
@@ -160,7 +158,6 @@ object BackupFormat {
             skipForwardSeconds = json.optInt(KEY_SKIP_FORWARD_SECONDS, defaults.skipForwardSeconds),
             skipBackSeconds = json.optInt(KEY_SKIP_BACK_SECONDS, defaults.skipBackSeconds),
             normalizeVolume = json.optBoolean(KEY_NORMALIZE_VOLUME, defaults.normalizeVolume),
-            autoPlayOnAndroidAuto = json.optBoolean(KEY_AUTO_PLAY_ON_ANDROID_AUTO, defaults.autoPlayOnAndroidAuto),
             androidAutoPriority = AndroidAutoPriority.entries.firstOrNull { it.name == priorityName }
                 ?: defaults.androidAutoPriority,
             queueSpacing = json.optInt(KEY_QUEUE_SPACING, defaults.queueSpacing),

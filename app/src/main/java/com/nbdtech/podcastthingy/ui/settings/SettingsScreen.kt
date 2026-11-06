@@ -115,11 +115,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_normalize_volume_hint),
                 checked = settings.normalizeVolume,
             ) { checked -> onUpdate { it.copy(normalizeVolume = checked) } }
-            SwitchRow(
-                stringResource(R.string.settings_auto_play),
-                subtitle = stringResource(R.string.settings_auto_play_hint),
-                checked = settings.autoPlayOnAndroidAuto,
-            ) { checked -> onUpdate { it.copy(autoPlayOnAndroidAuto = checked) } }
             ValueRow(
                 stringResource(R.string.settings_android_auto_priority),
                 subtitle = stringResource(R.string.settings_android_auto_priority_hint),

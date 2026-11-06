@@ -5,7 +5,6 @@ data class AppSettings(
     val skipForwardSeconds: Int = 30,
     val skipBackSeconds: Int = 10,
     val normalizeVolume: Boolean = true,
-    val autoPlayOnAndroidAuto: Boolean = true,
     val androidAutoPriority: AndroidAutoPriority = AndroidAutoPriority.SPEED,
     val queueSpacing: Int = 3,
     val skipPushDown: Int = 3,

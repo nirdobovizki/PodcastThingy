@@ -128,8 +128,6 @@
     <string name="settings_seconds">%1$d s</string>
     <string name="settings_normalize_volume">Normalize volume</string>
     <string name="settings_normalize_volume_hint">Play all podcasts at the same loudness</string>
-    <string name="settings_auto_play">Auto-play on Android Auto</string>
-    <string name="settings_auto_play_hint">Start playing when the car connects</string>
     <string name="settings_android_auto_priority">Android Auto priority</string>
     <string name="settings_android_auto_priority_hint">Some head units show only 3 buttons</string>
     <string name="settings_priority_speed">Speed</string>
