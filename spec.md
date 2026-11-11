@@ -39,8 +39,8 @@ Main screen. Available on both phone and Android Auto, with different control se
 
 - Android Auto uses a fixed media template (standard playback controls + a limited number of custom action icons). Skip-forward, skip-backward, speed control, and "not interested" are all custom actions — four in total, competing for a small number of icon slots (typically \~3-4 depending on head unit/screen size); some may end up in an overflow menu or be unavailable depending on the car.
 - The custom actions' order is set by the Android Auto priority setting, since some head units show only 3 of them; the ones first in the order get a direct icon:
-  - Speed (the default): skip backward, playback speed, skip forward, not interested.
-  - Skip: skip backward, skip forward, not interested, playback speed.
+  - Speed (the default): playback speed, skip backward, skip forward, not interested.
+  - Skip: not interested, skip backward, playback speed, skip forward.
 - Cover image, title/subtitle, and the progress/seek bar are natively supported by the Android Auto media template.
 - Playback speed has no native widget in Android Auto; it will be one custom action that cycles through preset speeds. Its icon shows the current speed ("1x", "1.5x", ...).
 

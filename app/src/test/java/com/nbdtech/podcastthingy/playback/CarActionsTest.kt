@@ -11,17 +11,17 @@ import org.junit.Test
 class CarActionsTest {
 
     @Test
-    fun speedPriorityPutsSpeedSecond() {
+    fun speedPriorityPutsSpeedFirst() {
         assertEquals(
-            listOf(CarAction.SKIP_BACK, CarAction.SPEED, CarAction.SKIP_FORWARD, CarAction.NOT_INTERESTED),
+            listOf(CarAction.SPEED, CarAction.SKIP_BACK, CarAction.SKIP_FORWARD, CarAction.NOT_INTERESTED),
             CarActions.order(AndroidAutoPriority.SPEED),
         )
     }
 
     @Test
-    fun skipPriorityPutsSpeedLast() {
+    fun skipPriorityPutsNotInterestedFirst() {
         assertEquals(
-            listOf(CarAction.SKIP_BACK, CarAction.SKIP_FORWARD, CarAction.NOT_INTERESTED, CarAction.SPEED),
+            listOf(CarAction.NOT_INTERESTED, CarAction.SKIP_BACK, CarAction.SPEED, CarAction.SKIP_FORWARD),
             CarActions.order(AndroidAutoPriority.SKIP),
         )
     }
