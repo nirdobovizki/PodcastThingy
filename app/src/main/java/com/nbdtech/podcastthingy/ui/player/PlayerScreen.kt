@@ -28,7 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,6 +59,8 @@ import com.nbdtech.podcastthingy.ui.icons.AppIcons
 import com.nbdtech.podcastthingy.ui.theme.MissingFileCardBackground
 import com.nbdtech.podcastthingy.ui.theme.MissingFileCardText
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -104,9 +107,13 @@ fun PlayerScreen(
     // TEMP gain badge.
     normalizeVolume: Boolean,
 ) {
-    // Checked again with every position update, so a file deleted while it plays is noticed.
+    // Checked again with every position update, so a file deleted while it plays is noticed; off the main thread,
+    // which draws the screen. The answer is kept with the file it's about, so it's never taken for another episode's.
     val filePath = episode?.episode?.filePath
-    val fileMissing = remember(filePath, playback.positionMs) { filePath != null && !File(filePath).exists() }
+    val missingFilePath by produceState<String?>(initialValue = null, filePath, playback.positionMs) {
+        value = withContext(Dispatchers.IO) { filePath?.takeUnless { File(it).exists() } }
+    }
+    val fileMissing = filePath != null && missingFilePath == filePath
     val isPlaying = episode != null && playback.episodeId == episode.episode.id && playback.isPlaying
     LaunchedEffect(fileMissing, isPlaying) { if (fileMissing && isPlaying) onPause() }
     val playFailed = episode != null && playback.episodeId == episode.episode.id && playback.playFailed

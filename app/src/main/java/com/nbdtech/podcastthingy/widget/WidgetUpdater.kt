@@ -34,6 +34,21 @@ object WidgetUpdater {
     private const val PROGRESS_MAX = 1_000
     private const val MILLIS_PER_SECOND = 1_000L
 
+    // The cover last drawn, with the file it was made from. The widget is drawn again every few seconds while
+    // playing, nearly always with the same cover; a changed cover is saved under a new file name. Used on the main
+    // thread only.
+    private var drawnCover: Pair<String, Bitmap>? = null
+
+    /**
+     * How much smaller to read a cover of [width] by [height] pixels that shows [size] pixels wide and high: the
+     * largest power of 2 that leaves it at least that big. Saved covers are often thousands of pixels wide.
+     */
+    internal fun coverSampleSize(width: Int, height: Int, size: Int): Int {
+        var sampleSize = 1
+        while (width / (sampleSize * 2) >= size && height / (sampleSize * 2) >= size) sampleSize *= 2
+        return sampleSize
+    }
+
     /** [isPlaying] is whether [episode] itself is playing. */
     suspend fun update(context: Context, episode: QueueEpisode?, isPlaying: Boolean) {
         val manager = AppWidgetManager.getInstance(context)
@@ -104,11 +119,24 @@ object WidgetUpdater {
         )
 
     // The episode's saved cover, else the podcast's, rounded; null (the black box) when neither is saved.
-    private suspend fun loadCover(context: Context, item: QueueEpisode): Bitmap? = withContext(Dispatchers.IO) {
-        val path = item.episode.coverPath ?: item.podcastCoverPath ?: return@withContext null
-        val decoded = BitmapFactory.decodeFile(path) ?: return@withContext null
+    private suspend fun loadCover(context: Context, item: QueueEpisode): Bitmap? {
+        val path = item.episode.coverPath ?: item.podcastCoverPath ?: return null
+        val drawn = drawnCover
+        if (drawn != null && drawn.first == path) return drawn.second
+        val cover = readCover(context, path) ?: return null
+        drawnCover = path to cover
+        return cover
+    }
+
+    private suspend fun readCover(context: Context, path: String): Bitmap? = withContext(Dispatchers.IO) {
         val density = context.resources.displayMetrics.density
         val size = (COVER_SIZE_DP * density).toInt()
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(path, bounds)
+        val options = BitmapFactory.Options()
+        options.inSampleSize = coverSampleSize(bounds.outWidth, bounds.outHeight, size)
+        val decoded = BitmapFactory.decodeFile(path, options) ?: return@withContext null
         val scaled = Bitmap.createScaledBitmap(decoded, size, size, true)
         val rounded = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

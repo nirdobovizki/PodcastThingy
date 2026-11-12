@@ -29,15 +29,18 @@ import com.nbdtech.podcastthingy.data.queue.QueueState
 import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -50,7 +53,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.time.ZonedDateTime
 
-/** [episodesDirectory] is where downloaded episode files are kept. */
+/** [episodesDirectory] is where downloaded episode files are kept. [scope] is what the shared [queue] runs in. */
 class PodcastRepository(
     private val dao: PodcastDao,
     private val http: OkHttpClient,
@@ -59,6 +62,7 @@ class PodcastRepository(
     private val downloads: DownloadStarter,
     private val playbackPrefs: PlaybackPrefs,
     private val settingsPrefs: SettingsPrefs,
+    private val scope: CoroutineScope,
 ) {
 
     private companion object {
@@ -90,6 +94,10 @@ class PodcastRepository(
     /**
      * The queue in its stored order (spec: Queue), the current episode first. A queued episode whose file is missing
      * leaves the queue, except the one on top: the Player shows it with an error instead.
+     *
+     * Worked out once for everything that follows it (the screens, the widget, the playback service, the car), not
+     * once for each: it changes every few seconds while playing, with the saved position. Nothing is kept once
+     * nobody follows it, so reading it later gets it fresh.
      */
     val queue: Flow<List<QueueEpisode>> = combine(
         dao.observeQueueEpisodes(),
@@ -101,7 +109,7 @@ class PodcastRepository(
         val ordered = order.map { id -> byId.getValue(id) }
         removeMissingFiles(ordered.drop(1))
         ordered
-    }
+    }.shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
     /** The episode the Player shows: the queue's top, which is the current episode while it's queued. */
     val playerEpisode: Flow<QueueEpisode?> = queue.map { it.firstOrNull() }

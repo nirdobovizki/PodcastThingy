@@ -69,6 +69,7 @@ class PodcastThingyApp : Application() {
             downloadScheduler,
             playbackPrefs,
             settingsPrefs,
+            appScope,
         )
     }
 
