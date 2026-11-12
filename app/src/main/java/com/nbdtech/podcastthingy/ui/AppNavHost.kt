@@ -330,8 +330,20 @@ fun AppNavHost(
                         onBack = goBack,
                         onDownloadNow = downloadNow,
                         onRemove = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
+                        // The top episode coming back takes the player back from the one that replaced it.
                         onUndoRemove = { episodeId, position ->
-                            scope.launch { repository.restoreToQueue(episodeId, position) }
+                            scope.launch {
+                                repository.restoreToQueue(episodeId, position)
+                                val update = PlaybackRules.afterUndoRemove(
+                                    episodeId,
+                                    position,
+                                    playbackState.episodeId,
+                                    playbackState.isPlaying,
+                                )
+                                if (update != null) {
+                                    if (update.play) playback.play(update.episodeId) else playback.load(update.episodeId)
+                                }
+                            }
                         },
                         // Playing from the Queue stays on the Queue.
                         onPlay = playback::play,

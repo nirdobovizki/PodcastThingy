@@ -92,6 +92,22 @@ object PlaybackRules {
     }
 
     /**
+     * Undo put [restoredEpisodeId] back in the queue at [position] (spec: Queue, Actions). Back on top, it's the
+     * current episode again, so it takes the place of the episode that went into the player when it was removed,
+     * playing if that one is [playing]. Null when it went back further down, when nothing is loaded, or when it's
+     * still the loaded episode.
+     */
+    fun afterUndoRemove(
+        restoredEpisodeId: Long,
+        position: Int,
+        loadedEpisodeId: Long?,
+        playing: Boolean,
+    ): PlayerUpdate.Replace? {
+        if (position != 0 || loadedEpisodeId == null || loadedEpisodeId == restoredEpisodeId) return null
+        return PlayerUpdate.Replace(restoredEpisodeId, playing)
+    }
+
+    /**
      * Whether the playback service keeps running when the app is swiped away: while an episode plays, or while one
      * is [loading] (it pauses the episode before it, and plays once it's ready).
      */

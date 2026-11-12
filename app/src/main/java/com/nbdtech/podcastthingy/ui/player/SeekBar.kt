@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,20 +31,23 @@ private val THUMB_RADIUS = 8.dp
 fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     var dragFraction: Float? by remember { mutableStateOf(null) }
+    // The gesture handlers below start once and keep running: they get the latest onSeek through this, so a seek
+    // goes to the episode showing now, not the one that showed when the bar first appeared.
+    val currentOnSeek by rememberUpdatedState(onSeek)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             // Tall enough to grab easily; only the track is drawn.
             .height(32.dp)
             .pointerInput(Unit) {
-                detectTapGestures { offset -> onSeek((offset.x / size.width).coerceIn(0f, 1f)) }
+                detectTapGestures { offset -> currentOnSeek((offset.x / size.width).coerceIn(0f, 1f)) }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset -> dragFraction = (offset.x / size.width).coerceIn(0f, 1f) },
                     onHorizontalDrag = { change, _ -> dragFraction = (change.position.x / size.width).coerceIn(0f, 1f) },
                     onDragEnd = {
-                        dragFraction?.let(onSeek)
+                        dragFraction?.let { currentOnSeek(it) }
                         dragFraction = null
                     },
                     onDragCancel = { dragFraction = null },

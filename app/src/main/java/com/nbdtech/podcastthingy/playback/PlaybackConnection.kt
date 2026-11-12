@@ -118,6 +118,11 @@ class PlaybackConnection(
         launch { queuePlayer.play(it, episodeId) }
     }
 
+    /** Puts the episode in the player, paused where it last stopped, unless it's already there. */
+    fun load(episodeId: Long) {
+        withLoaded(episodeId) {}
+    }
+
     /** Pauses, or plays [episodeId] (the episode the Player shows). */
     fun playPause(episodeId: Long) {
         // Not connected yet: nothing can be playing, and Play waits for the connection.

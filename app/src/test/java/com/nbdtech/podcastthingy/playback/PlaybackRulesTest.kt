@@ -106,6 +106,46 @@ class PlaybackRulesTest {
     }
 
     @Test
+    fun undoingTheRemovalOfTheTopEpisodePutsItBackInThePlayerPlaying() {
+        assertEquals(
+            PlayerUpdate.Replace(episodeId = 2, play = true),
+            PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 0, loadedEpisodeId = 3, playing = true),
+        )
+    }
+
+    @Test
+    fun undoingTheRemovalOfTheTopEpisodeWhilePausedPutsItBackPaused() {
+        assertEquals(
+            PlayerUpdate.Replace(episodeId = 2, play = false),
+            PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 0, loadedEpisodeId = 3, playing = false),
+        )
+    }
+
+    @Test
+    fun undoingTheRemovalOfAnEpisodeFurtherDownLeavesThePlayerAlone() {
+        assertEquals(
+            null,
+            PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 1, loadedEpisodeId = 3, playing = true),
+        )
+    }
+
+    @Test
+    fun undoingARemovalWithNothingLoadedLeavesThePlayerAlone() {
+        assertEquals(
+            null,
+            PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 0, loadedEpisodeId = null, playing = false),
+        )
+    }
+
+    @Test
+    fun undoingTheRemovalOfTheEpisodeStillLoadedLeavesThePlayerAlone() {
+        assertEquals(
+            null,
+            PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 0, loadedEpisodeId = 2, playing = true),
+        )
+    }
+
+    @Test
     fun swipingAwayKeepsTheServiceWhilePlaying() {
         assertEquals(
             true,
