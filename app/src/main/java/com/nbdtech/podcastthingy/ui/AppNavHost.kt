@@ -119,7 +119,8 @@ fun AppNavHost(
     val downloadProgress by downloadScheduler.progress.collectAsState(initial = null)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showingWifiWarning by remember { mutableStateOf(false) }
+    // What goes on once the user agrees to download over mobile data; null when the warning isn't showing.
+    var mobileDataDownload: (() -> Unit)? by remember { mutableStateOf(null) }
     var confirmingCancelDownloads by remember { mutableStateOf(false) }
     // "No new episodes" / "Download error" shows for a few seconds after a full download, unless closed sooner.
     val lastDownloadResult by downloadScheduler.lastResult.collectAsState(initial = null)
@@ -156,10 +157,12 @@ fun AppNavHost(
             )
         }
     }
-    // Download now warns first when it would use mobile data.
-    val downloadNow = {
-        if (isOnWifi(context)) downloadScheduler.refreshAndDownload() else showingWifiWarning = true
+    // Anything the user starts that downloads (Download now, subscribing, downloading an episode) warns first when
+    // it would use mobile data.
+    val warnOffWifi: (() -> Unit) -> Unit = { download ->
+        if (isOnWifi(context)) download() else mobileDataDownload = download
     }
+    val downloadNow = { warnOffWifi { downloadScheduler.refreshAndDownload() } }
     var exportingOpml by remember { mutableStateOf(false) }
     var showingDebugMenu by remember { mutableStateOf(false) }
     var debuggingEpisode: EpisodeEntity? by remember { mutableStateOf(null) }
@@ -177,12 +180,13 @@ fun AppNavHost(
     if (showingDebugMenu) DebugMenuDialog(repository, downloadScheduler, onClose = { showingDebugMenu = false })
     val episodeToDebug = debuggingEpisode
     if (episodeToDebug != null) EpisodeDebugDialog(repository, episodeToDebug, onClose = { debuggingEpisode = null })
-    if (showingWifiWarning) {
+    val downloadToConfirm = mobileDataDownload
+    if (downloadToConfirm != null) {
         WifiWarningDialog(
-            onCancel = { showingWifiWarning = false },
+            onCancel = { mobileDataDownload = null },
             onContinue = {
-                showingWifiWarning = false
-                downloadScheduler.refreshAndDownload()
+                mobileDataDownload = null
+                downloadToConfirm()
             },
         )
     }
@@ -262,7 +266,9 @@ fun AppNavHost(
                         onPrevious = { playback.previous() },
                         onNext = playback::next,
                         onNotInterested = playback::notInterested,
-                        onDownloadAgain = { episodeId -> scope.launch { repository.downloadAgain(episodeId) } },
+                        onDownloadAgain = { episodeId ->
+                            warnOffWifi { scope.launch { repository.downloadAgain(episodeId) } }
+                        },
                         onPause = playback::pause,
                         // TEMP gain badge.
                         normalizeVolume = settings.normalizeVolume,
@@ -287,7 +293,11 @@ fun AppNavHost(
             }
             composable(Routes.SEARCH) {
                 WithBottomBar(bottomBar) {
-                    SearchScreen(viewModel = viewModel { SearchViewModel(repository) }, onBack = goBack)
+                    SearchScreen(
+                        viewModel = viewModel { SearchViewModel(repository) },
+                        warnOffWifi = warnOffWifi,
+                        onBack = goBack,
+                    )
                 }
             }
             composable(
@@ -317,7 +327,9 @@ fun AppNavHost(
                         onMarkNotPlayed = { episodeId -> scope.launch { repository.markNotPlayed(episodeId) } },
                         // Same as removing it from the Queue: it's marked as played.
                         onSkip = { episodeId -> scope.launch { repository.removeFromQueue(episodeId) } },
-                        onDownload = { episodeId -> scope.launch { repository.requestDownload(episodeId) } },
+                        onDownload = { episodeId ->
+                            warnOffWifi { scope.launch { repository.requestDownload(episodeId) } }
+                        },
                         onDebugEpisode = if (BuildConfig.DEBUG) ({ debuggingEpisode = it }) else null,
                     )
                 }

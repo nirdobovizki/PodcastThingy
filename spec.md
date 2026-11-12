@@ -172,8 +172,10 @@ Contains all configurable values plus OPML import/export.
 **Scheduled downloads:**
 
 - Runs nightly at a configurable time (default 2:00 AM).
-- Only runs on Wi-Fi by default (configurable).
+- Only runs on Wi-Fi by default (configurable). If it isn't on Wi-Fi at that time, that night is skipped; it doesn't run later when Wi-Fi comes back. If Wi-Fi is lost while it runs, it stops there instead of going on over mobile data, and what's left downloads with the next run.
 - RSS feeds are checked for new episodes only during this nightly job, or when the user manually requests a download check — not continuously.
+- A new episode found in a feed downloads only if it was published after the newest episode the podcast already had (or has no date), so a feed that lists its old episodes again as new ones (after moving to another host) doesn't download them all.
+- A download the system stops part way keeps what it has, and the next run goes on from there when the server can send the rest of the same file.
 - On completion, the queue is refreshed.
 
 **New subscriptions:**
@@ -184,6 +186,7 @@ Contains all configurable values plus OPML import/export.
 **Manual download:**
 
 - User can trigger a download check immediately with the Download now button (Player top bar, Queue and Podcasts headers). If not on Wi-Fi, the app warns before proceeding.
+- Subscribing from Search, downloading an episode (Episode List, Search) and "Download again" warn the same way when not on Wi-Fi.
 - While the app is open and a download is in progress, a progress banner is shown: on the Player at the top, below the button bar, over the top of the cover; on other screens at the bottom, above the mini player.
 - The banner reads "Updating feed X of Y" with the podcast name below it while feeds are checked (only during a full download), or "Downloading X of Y · Podcast" with the episode name below it while episodes download; then the progress bar, then the percentage and a Cancel link. Right after each episode downloads, its volume is measured for normalization (from its first 3 minutes); meanwhile the bar moves without a percentage.
 - Cancel asks "Do you want to cancel all downloads?"; confirming stops all downloads immediately, deletes the partly downloaded episode and clears every pending download.
@@ -206,7 +209,7 @@ Contains all configurable values plus OPML import/export.
 
 - Download failures (RSS fetch or episode file) are retried the next day, not immediately.
 - RSS feed failures and episode download failures are indicated per-podcast on the Podcasts screen.
-- If last night's download was skipped (e.g., no Wi-Fi), was interrupted, or had errors (any episode failed to download, or every feed failed to update), a dismissible error banner (X button) explains it. Error banners appear only on the Player (top, below the button bar, over the cover), never on other screens. A download in progress automatically dismisses any previous error banner.
+- If last night's download was skipped (e.g., no Wi-Fi), stopped because Wi-Fi was lost, or had errors (any episode failed to download, or every feed failed to update), a dismissible error banner (X button) explains it. Error banners appear only on the Player (top, below the button bar, over the cover), never on other screens. A download in progress automatically dismisses any previous error banner.
 
 ## Backup / restore & OPML
 

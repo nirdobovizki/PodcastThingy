@@ -145,4 +145,77 @@ class DownloadRulesTest {
         assertTrue(DownloadRules.replaceMeasuring(emptyList()))
         assertTrue(DownloadRules.replaceMeasuring(listOf(QueuedRun.Status.FINISHED)))
     }
+
+    @Test
+    fun aRefreshDownloadsOnlyEpisodesNewerThanTheNewestStored() {
+        // A feed that changed its GUIDs lists its old episodes as new; only the one published since downloads.
+        val added = listOf(AddedEpisode(1, publishedAt = 100), AddedEpisode(2, publishedAt = 300), AddedEpisode(3, 400))
+        assertEquals(listOf(3L), DownloadRules.refreshedToDownload(added, newestStoredAt = 300))
+    }
+
+    @Test
+    fun aRefreshDownloadsNewEpisodesWithoutADate() {
+        val added = listOf(AddedEpisode(1, publishedAt = null), AddedEpisode(2, publishedAt = 100))
+        assertEquals(listOf(1L), DownloadRules.refreshedToDownload(added, newestStoredAt = 300))
+    }
+
+    @Test
+    fun aRefreshDownloadsEveryNewEpisodeWhenNoStoredEpisodeHasADate() {
+        val added = listOf(AddedEpisode(1, publishedAt = 100), AddedEpisode(2, publishedAt = null))
+        assertEquals(listOf(1L, 2L), DownloadRules.refreshedToDownload(added, newestStoredAt = null))
+    }
+
+    @Test
+    fun aPartlyDownloadedFileGoesOnFromWhereItStopped() {
+        assertEquals(Resume(fromByte = 500, validator = "\"abc\""), DownloadRules.resume(500, "\"abc\""))
+    }
+
+    @Test
+    fun aDownloadStartsOverWithoutAPartOrWithoutAWayToTellTheFileIsTheSame() {
+        assertNull(DownloadRules.resume(0, "\"abc\""))
+        assertNull(DownloadRules.resume(500, null))
+        assertNull(DownloadRules.resume(500, ""))
+    }
+
+    @Test
+    fun aStrongEtagTellsTheFileIsTheSameElseItsLastChangeDate() {
+        assertEquals("\"abc\"", DownloadRules.validator("\"abc\"", "Tue, 20 Oct 2026 02:00:00 GMT"))
+        assertEquals("Tue, 20 Oct 2026 02:00:00 GMT", DownloadRules.validator("W/\"abc\"", "Tue, 20 Oct 2026 02:00:00 GMT"))
+        assertEquals("Tue, 20 Oct 2026 02:00:00 GMT", DownloadRules.validator(null, "Tue, 20 Oct 2026 02:00:00 GMT"))
+        assertNull(DownloadRules.validator("W/\"abc\"", null))
+        assertNull(DownloadRules.validator(null, null))
+    }
+
+    @Test
+    fun theServerSendingTheRestIsAddedToThePart() {
+        assertEquals(500L, DownloadRules.startByte(Resume(500, "\"abc\""), responseCode = 206))
+    }
+
+    @Test
+    fun theServerSendingTheWholeFileStartsOver() {
+        assertEquals(0L, DownloadRules.startByte(Resume(500, "\"abc\""), responseCode = 200))
+        assertEquals(0L, DownloadRules.startByte(null, responseCode = 200))
+    }
+
+    @Test
+    fun partFilesOfDownloadsNoLongerWaitingAreStale() {
+        val files = listOf("1.mp3", "2.part", "2.resume", "3.part", "3.resume", "x.part")
+        assertEquals(listOf("3.part", "3.resume", "x.part"), DownloadRules.stalePartialFiles(files, pendingIds = setOf(2L)))
+    }
+
+    @Test
+    fun aRunTriedAgainDoesNotUpdateTheFeedsItAlreadyUpdated() {
+        assertFalse(DownloadRules.refreshesFeeds(requested = true, runAttemptCount = 1, refreshedByThisRun = true))
+    }
+
+    @Test
+    fun aRunStoppedWhileUpdatingFeedsUpdatesThemAgain() {
+        assertTrue(DownloadRules.refreshesFeeds(requested = true, runAttemptCount = 1, refreshedByThisRun = false))
+    }
+
+    @Test
+    fun aFirstTryUpdatesFeedsOnlyWhenAsked() {
+        assertTrue(DownloadRules.refreshesFeeds(requested = true, runAttemptCount = 0, refreshedByThisRun = false))
+        assertFalse(DownloadRules.refreshesFeeds(requested = false, runAttemptCount = 0, refreshedByThisRun = false))
+    }
 }

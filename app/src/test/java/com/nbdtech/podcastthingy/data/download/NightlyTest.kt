@@ -54,6 +54,17 @@ class NightlyTest {
     }
 
     @Test
+    fun aNightlyRunStopsWhenWifiIsLostAndWifiIsRequired() {
+        assertEquals(NightlyOutcome.WIFI_LOST, NightlyOutcome.duringRun(wifiOnly = true, onWifi = false))
+    }
+
+    @Test
+    fun aNightlyRunGoesOnWhileOnWifiOrWhenWifiIsNotRequired() {
+        assertNull(NightlyOutcome.duringRun(wifiOnly = true, onWifi = true))
+        assertNull(NightlyOutcome.duringRun(wifiOnly = false, onWifi = false))
+    }
+
+    @Test
     fun runStoppedForStorageIsReportedEvenWithOtherErrors() {
         assertEquals(
             NightlyOutcome.STOPPED,

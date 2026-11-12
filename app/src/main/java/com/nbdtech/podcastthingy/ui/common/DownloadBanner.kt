@@ -76,6 +76,7 @@ fun NightlyErrorBanner(
         NightlyOutcome.SKIPPED -> stringResource(R.string.nightly_skipped)
         NightlyOutcome.STOPPED -> stringResource(R.string.nightly_stopped, minFreeGigabytes)
         NightlyOutcome.HAD_ERRORS -> stringResource(R.string.nightly_had_errors)
+        NightlyOutcome.WIFI_LOST -> stringResource(R.string.nightly_wifi_lost)
     }
     Row(
         modifier = modifier

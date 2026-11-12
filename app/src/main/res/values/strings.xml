@@ -94,6 +94,7 @@
     <string name="nightly_skipped">Last night’s download was skipped: not on Wi-Fi.</string>
     <string name="nightly_stopped">Last night’s download stopped: less than %1$d GB free and nothing left to delete.</string>
     <string name="nightly_had_errors">Last night’s download had errors. See Podcasts for details.</string>
+    <string name="nightly_wifi_lost">Last night’s download stopped: Wi-Fi was lost.</string>
     <string name="banner_percent">%1$d%%</string>
     <string name="not_on_wifi_title">Not on Wi-Fi</string>
     <string name="not_on_wifi_message">Download over mobile data?</string>

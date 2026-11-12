@@ -16,6 +16,7 @@ import com.nbdtech.podcastthingy.data.download.DebugOverrides
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import com.nbdtech.podcastthingy.data.download.DownloadStarter
 import com.nbdtech.podcastthingy.data.download.PlayedEpisode
+import com.nbdtech.podcastthingy.data.download.StopDownload
 import com.nbdtech.podcastthingy.data.loudness.EpisodeLoudness
 import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import com.nbdtech.podcastthingy.data.feed.ParsedEpisode
@@ -29,6 +30,7 @@ import com.nbdtech.podcastthingy.data.search.ItunesSearchParser
 import com.nbdtech.podcastthingy.data.search.SearchResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import com.nbdtech.podcastthingy.playback.PlaybackPrefs
@@ -44,6 +46,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.xmlpull.v1.XmlPullParserException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.time.ZonedDateTime
 
@@ -60,8 +63,13 @@ class PodcastRepository(
 
     private companion object {
         const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
-        const val PARTIAL_FILE_EXTENSION = ".part"
         const val BYTES_PER_GIGABYTE = 1024L * 1024 * 1024
+        const val HEADER_RANGE = "Range"
+        const val HEADER_IF_RANGE = "If-Range"
+        const val HEADER_ETAG = "ETag"
+        const val HEADER_LAST_MODIFIED = "Last-Modified"
+        const val RANGE_FROM_PREFIX = "bytes="
+        const val RANGE_TO_END = "-"
         const val PODCAST_COVER_PREFIX = "podcast-"
         const val EPISODE_COVER_PREFIX = "episode-"
 
@@ -458,21 +466,30 @@ class PodcastRepository(
 
     /**
      * Downloads the episode's audio file, reporting progress in percent (null when the size isn't known). A failure
-     * is recorded on the episode and its podcast instead of being thrown.
+     * is recorded on the episode and its podcast instead of being thrown. A download stopped part way, by the system
+     * or by [onProgress] throwing [StopDownload], keeps what it has: the next download of the episode goes on from
+     * there when the server can send the rest of the same file.
      */
     suspend fun download(episode: EpisodeEntity, onProgress: suspend (Int?) -> Unit): Boolean {
         val file = File(episodesDirectory, episode.id.toString() + DownloadRules.fileExtension(episode.audioUrl))
-        val partialFile = File(episodesDirectory, episode.id.toString() + PARTIAL_FILE_EXTENSION)
+        val partialFile = File(episodesDirectory, episode.id.toString() + DownloadRules.PARTIAL_FILE_EXTENSION)
+        val resumeFile = File(episodesDirectory, episode.id.toString() + DownloadRules.RESUME_FILE_EXTENSION)
         val succeeded = try {
             if (DebugOverrides.failNextEpisode) {
                 DebugOverrides.failNextEpisode = false
                 throw IOException("Debug menu: failing this episode download")
             }
-            withContext(Dispatchers.IO) { downloadTo(episode.audioUrl, partialFile, file, onProgress) }
+            withContext(Dispatchers.IO) { downloadTo(episode.audioUrl, partialFile, resumeFile, file, onProgress) }
             true
         } catch (e: CancellationException) {
-            // Downloads were cancelled: drop the partly downloaded file.
-            partialFile.delete()
+            // Cancel all downloads cleared the episode's request first: its partly downloaded file goes. A run the
+            // system stopped keeps it, and the episode still waits.
+            withContext(NonCancellable) {
+                if (dao.isDownloadRequested(episode.id) != true) {
+                    partialFile.delete()
+                    resumeFile.delete()
+                }
+            }
             throw e
         } catch (e: IOException) {
             false
@@ -499,11 +516,23 @@ class PodcastRepository(
                     ?.let { dao.setEpisodeCoverPath(episode.id, it.path) }
             }
         } else {
-            withContext(Dispatchers.IO) { partialFile.delete() }
+            withContext(Dispatchers.IO) {
+                partialFile.delete()
+                resumeFile.delete()
+            }
             dao.setEpisodeDownloadFailed(episode.id)
             dao.setPodcastDownloadFailed(episode.podcastId, true)
         }
         return succeeded
+    }
+
+    /** Deletes the partly downloaded files of episodes that no longer wait to download. */
+    suspend fun deleteStalePartialFiles() {
+        val pending = dao.requestedDownloadIds().toSet()
+        withContext(Dispatchers.IO) {
+            val fileNames = episodesDirectory.list()?.toList() ?: emptyList()
+            DownloadRules.stalePartialFiles(fileNames, pending).forEach { File(episodesDirectory, it).delete() }
+        }
     }
 
     /** Deletes played episodes from the device, all but the ones played last (Keep played episodes setting). */
@@ -598,17 +627,39 @@ class PodcastRepository(
         }
     }
 
-    // Writes to a partial file first so an interrupted download never looks complete.
-    private suspend fun downloadTo(url: String, partialFile: File, file: File, onProgress: suspend (Int?) -> Unit) {
+    // Writes to a partial file first so an interrupted download never looks complete. A partial file left by a
+    // download stopped part way is added to, when the server confirms its file is still the one [resumeFile] names
+    // and sends only the rest; otherwise the download starts over.
+    private suspend fun downloadTo(
+        url: String,
+        partialFile: File,
+        resumeFile: File,
+        file: File,
+        onProgress: suspend (Int?) -> Unit,
+    ) {
         episodesDirectory.mkdirs()
-        val request = Request.Builder().url(url).build()
-        http.newCall(request).execute().use { response ->
+        val validator = if (resumeFile.exists()) resumeFile.readText() else null
+        val resume = DownloadRules.resume(partialFile.length(), validator)
+        val builder = Request.Builder().url(url)
+        if (resume != null) {
+            builder.header(HEADER_RANGE, RANGE_FROM_PREFIX + resume.fromByte + RANGE_TO_END)
+            builder.header(HEADER_IF_RANGE, resume.validator)
+        }
+        http.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} from $url")
             val body = responseBody(response)
-            val totalBytes = body.contentLength()
-            var downloadedBytes = 0L
+            val startByte = DownloadRules.startByte(resume, response.code)
+            val remainingBytes = body.contentLength()
+            // Stays unknown when the server doesn't say how much it sends.
+            val totalBytes = if (remainingBytes < 0) remainingBytes else startByte + remainingBytes
+            if (startByte == 0L) {
+                val newValidator =
+                    DownloadRules.validator(response.header(HEADER_ETAG), response.header(HEADER_LAST_MODIFIED))
+                if (newValidator != null) resumeFile.writeText(newValidator) else resumeFile.delete()
+            }
+            var downloadedBytes = startByte
             body.byteStream().use { input ->
-                partialFile.outputStream().use { output ->
+                FileOutputStream(partialFile, startByte > 0).use { output ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
                     while (true) {
                         currentCoroutineContext().ensureActive()
@@ -622,6 +673,7 @@ class PodcastRepository(
             }
         }
         if (!partialFile.renameTo(file)) throw IOException("Can't rename $partialFile to $file")
+        resumeFile.delete()
     }
 
     private fun podcastEntity(feedUrl: String, feed: ParsedFeed, fallbackArtworkUrl: String?) = PodcastEntity(

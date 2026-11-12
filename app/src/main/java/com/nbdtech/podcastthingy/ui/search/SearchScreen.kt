@@ -61,8 +61,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/** [warnOffWifi] runs what it's given, after warning first when it would download over mobile data. */
 @Composable
-fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit) {
+fun SearchScreen(viewModel: SearchViewModel, warnOffWifi: (() -> Unit) -> Unit, onBack: () -> Unit) {
     val subscribedFeedUrls by viewModel.subscribedFeedUrls.collectAsState()
     val detail = viewModel.detail
     BackHandler(enabled = detail != null) { viewModel.closeDetail() }
@@ -76,9 +77,9 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit) {
             subscribed = feedUrl in subscribedFeedUrls,
             storedEpisodes = storedEpisodes.associateBy { it.guid },
             onBack = viewModel::closeDetail,
-            onSubscribe = viewModel::subscribe,
+            onSubscribe = { warnOffWifi(viewModel::subscribe) },
             onRetry = viewModel::retryFeed,
-            onDownloadEpisode = viewModel::downloadEpisode,
+            onDownloadEpisode = { guid -> warnOffWifi { viewModel.downloadEpisode(guid) } },
         )
     }
 }

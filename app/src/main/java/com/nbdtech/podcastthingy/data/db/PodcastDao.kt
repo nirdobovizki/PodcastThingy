@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.nbdtech.podcastthingy.data.backup.BackupEpisode
+import com.nbdtech.podcastthingy.data.download.AddedEpisode
 import com.nbdtech.podcastthingy.data.download.DownloadRules
 import kotlinx.coroutines.flow.Flow
 
@@ -147,6 +148,18 @@ abstract class PodcastDao {
     @Query("SELECT COUNT(*) FROM episodes WHERE downloadRequested = 1 AND filePath IS NULL AND downloadFailed = 0")
     abstract suspend fun pendingDownloadCount(): Int
 
+    /** Every episode still waiting to download, failed ones too. */
+    @Query("SELECT id FROM episodes WHERE downloadRequested = 1 AND filePath IS NULL")
+    abstract suspend fun requestedDownloadIds(): List<Long>
+
+    /** Whether the episode still waits to download; null when it doesn't exist. */
+    @Query("SELECT downloadRequested FROM episodes WHERE id = :episodeId")
+    abstract suspend fun isDownloadRequested(episodeId: Long): Boolean?
+
+    /** When the podcast's newest episode was published; null when it has no episode with a date. */
+    @Query("SELECT MAX(publishedAt) FROM episodes WHERE podcastId = :podcastId")
+    protected abstract suspend fun newestPublishedAt(podcastId: Long): Long?
+
     /** [playedAt] is when it was played, or null when marking it as not played. */
     @Query("UPDATE episodes SET played = :played, playedAt = :playedAt WHERE id = :episodeId")
     abstract suspend fun setPlayed(episodeId: Long, played: Boolean, playedAt: Long?)
@@ -268,14 +281,19 @@ abstract class PodcastDao {
     }
 
     /**
-     * Stores episodes found by a feed refresh and requests downloads of the ones that are new. Episodes already stored
-     * get the feed's current episode artwork.
+     * Stores episodes found by a feed refresh and requests downloads of the new ones published since the newest one
+     * stored before (see [DownloadRules.refreshedToDownload]). Episodes already stored get the feed's current episode
+     * artwork.
      */
     @Transaction
     open suspend fun addRefreshedEpisodes(podcastId: Long, episodes: List<EpisodeEntity>) {
         val withPodcast = episodes.map { it.copy(podcastId = podcastId) }
+        val newestStoredAt = newestPublishedAt(podcastId)
         val rowIds = insertEpisodes(withPodcast)
-        requestDownloads(rowIds.filter { it != -1L })
+        val added = withPodcast.zip(rowIds)
+            .filter { (_, rowId) -> rowId != -1L }
+            .map { (episode, rowId) -> AddedEpisode(rowId, episode.publishedAt) }
+        requestDownloads(DownloadRules.refreshedToDownload(added, newestStoredAt))
         for (episode in withPodcast) {
             val artworkUrl = episode.artworkUrl ?: continue
             setEpisodeArtworkUrl(podcastId, episode.guid, artworkUrl)
