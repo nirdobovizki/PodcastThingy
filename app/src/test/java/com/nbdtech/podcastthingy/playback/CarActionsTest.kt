@@ -107,6 +107,46 @@ class CarActionsTest {
     }
 
     @Test
+    fun aPartlyPlayedEpisodeShowsHowFarItWasPlayed() {
+        assertEquals(0.25, CarActions.completion(positionMs = 150_000, durationSeconds = 600))
+    }
+
+    @Test
+    fun anEpisodeNotStartedShowsNoProgress() {
+        assertEquals(null, CarActions.completion(positionMs = 0, durationSeconds = 600))
+    }
+
+    @Test
+    fun anEpisodeWithoutADurationShowsNoProgress() {
+        assertEquals(null, CarActions.completion(positionMs = 150_000, durationSeconds = null))
+        assertEquals(null, CarActions.completion(positionMs = 150_000, durationSeconds = 0))
+    }
+
+    @Test
+    fun progressPastTheFeedsDurationShowsAsComplete() {
+        assertEquals(1.0, CarActions.completion(positionMs = 700_000, durationSeconds = 600))
+    }
+
+    @Test
+    fun aBrowserAskingForEverythingGetsTheWholeList() {
+        assertEquals(listOf(1, 2, 3), CarActions.page(listOf(1, 2, 3), page = 0, pageSize = Int.MAX_VALUE))
+    }
+
+    @Test
+    fun aBrowserAskingForPagesGetsEachPageOnce() {
+        val items = listOf(1, 2, 3, 4, 5)
+        assertEquals(listOf(1, 2), CarActions.page(items, page = 0, pageSize = 2))
+        assertEquals(listOf(3, 4), CarActions.page(items, page = 1, pageSize = 2))
+        assertEquals(listOf(5), CarActions.page(items, page = 2, pageSize = 2))
+        assertEquals(emptyList<Int>(), CarActions.page(items, page = 3, pageSize = 2))
+    }
+
+    @Test
+    fun aPageFarPastTheEndIsEmpty() {
+        assertEquals(emptyList<Int>(), CarActions.page(listOf(1, 2), page = 5, pageSize = Int.MAX_VALUE))
+    }
+
+    @Test
     fun aReorderedQueueChangesTheCarsQueue() {
         assertEquals(false, CarActions.sameCarQueue(listOf(queued(1), queued(2)), listOf(queued(2), queued(1))))
     }

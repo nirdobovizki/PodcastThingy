@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -143,6 +144,40 @@ class PlaybackRulesTest {
             null,
             PlaybackRules.afterUndoRemove(restoredEpisodeId = 2, position = 0, loadedEpisodeId = 2, playing = true),
         )
+    }
+
+    private val fileNotFound = PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+
+    @Test
+    fun inTheCarAMissingOrDamagedFileSkipsToTheNextEpisode() {
+        val damaged = PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+        val unknownFormat = PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+        assertEquals(true, PlaybackRules.skipsAfterError(fileNotFound, inCar = true, playing = true, skippedLast = false))
+        assertEquals(true, PlaybackRules.skipsAfterError(damaged, inCar = true, playing = true, skippedLast = false))
+        assertEquals(true, PlaybackRules.skipsAfterError(unknownFormat, inCar = true, playing = true, skippedLast = false))
+    }
+
+    @Test
+    fun onThePhoneAFileThatCantPlayShowsItsErrorInstead() {
+        assertEquals(false, PlaybackRules.skipsAfterError(fileNotFound, inCar = false, playing = true, skippedLast = false))
+    }
+
+    @Test
+    fun anEpisodeThatWasntAskedToPlayIsNotSkipped() {
+        // The car connecting loads the Player's episode without playing it.
+        assertEquals(false, PlaybackRules.skipsAfterError(fileNotFound, inCar = true, playing = false, skippedLast = false))
+    }
+
+    @Test
+    fun aSecondFileInARowThatCantPlayStopsInsteadOfSkippingOn() {
+        assertEquals(false, PlaybackRules.skipsAfterError(fileNotFound, inCar = true, playing = true, skippedLast = true))
+    }
+
+    @Test
+    fun anErrorThatIsntAboutTheFileIsNotSkipped() {
+        // The audio output failing can pass; the episode itself is fine.
+        val audioOutput = PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+        assertEquals(false, PlaybackRules.skipsAfterError(audioOutput, inCar = true, playing = true, skippedLast = false))
     }
 
     @Test

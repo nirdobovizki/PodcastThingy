@@ -1,5 +1,6 @@
 package com.nbdtech.podcastthingy.playback
 
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import java.util.Locale
 
@@ -43,6 +44,13 @@ object PlaybackRules {
     private const val MILLIS_PER_SECOND = 1000L
     private const val SECONDS_PER_MINUTE = 60L
     private const val SECONDS_PER_HOUR = 3600L
+
+    // The errors that say the episode's file itself can't be played: it's gone, or it isn't audio the player reads.
+    private val FILE_ERRORS = setOf(
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    )
 
     /** The speed after [speed]; after the fastest it goes back to normal, as does a speed not in the list. */
     fun nextSpeed(speed: Float): Float {
@@ -90,6 +98,16 @@ object PlaybackRules {
         val top = queue.firstOrNull() ?: return PlayerUpdate.Stop
         return PlayerUpdate.Replace(top, playing)
     }
+
+    /**
+     * Whether an episode that failed to play with [errorCode] (a [PlaybackException] error code) is skipped like
+     * Next (spec: Missing episode file). Only [inCar], where the driver can't use the Player's error actions; only
+     * for an episode asked to play ([playing]), since the car connecting loads one without playing it; only when the
+     * file itself is the problem; and not when the episode before was skipped the same way ([skippedLast]), so a
+     * queue of files that can't play stops instead of going round.
+     */
+    fun skipsAfterError(errorCode: Int, inCar: Boolean, playing: Boolean, skippedLast: Boolean): Boolean =
+        inCar && playing && !skippedLast && errorCode in FILE_ERRORS
 
     /**
      * Undo put [restoredEpisodeId] back in the queue at [position] (spec: Queue, Actions). Back on top, it's the

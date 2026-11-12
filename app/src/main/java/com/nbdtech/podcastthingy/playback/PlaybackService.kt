@@ -9,6 +9,7 @@ import androidx.lifecycle.Observer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
@@ -52,6 +53,9 @@ class PlaybackService : MediaLibraryService() {
     private var carConnectionObserver: Observer<Int>? = null
     private var carConnectionType: Int? = null
 
+    // Whether the episode before this one was skipped because its file couldn't be played (see onPlayerError).
+    private var skippedAfterError = false
+
     // Adding the normalizer to the player's audio pipeline uses Media3's unstable API.
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -65,6 +69,8 @@ class PlaybackService : MediaLibraryService() {
             // Handling audio focus pauses playback for phone calls and other apps' audio.
             .setAudioAttributes(speechAttributes, true)
             .setHandleAudioBecomingNoisy(true)
+            // Keeps the phone awake while playing with the screen off, so the next episode starts when one ends.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(SEEK_BACK_MILLIS)
             .setSeekForwardIncrementMs(SEEK_FORWARD_MILLIS)
             .build()
@@ -86,6 +92,18 @@ class PlaybackService : MediaLibraryService() {
                 publishNowPlaying(player)
                 savePosition(player)
                 if (isPlaying) startSavingPosition(player) else savePositionJob?.cancel()
+                if (isPlaying) skippedAfterError = false
+            }
+
+            // In the car nobody can use the Player's Download again and Next: an episode whose file can't be played
+            // is skipped like Next, once.
+            override fun onPlayerError(error: PlaybackException) {
+                val inCar = carConnectionType == CarConnection.CONNECTION_TYPE_PROJECTION
+                val skips =
+                    PlaybackRules.skipsAfterError(error.errorCode, inCar, player.playWhenReady, skippedAfterError)
+                if (!skips) return
+                skippedAfterError = true
+                scope.launch { app.queuePlayer.nextFromSession(player) }
             }
 
             // An episode that plays to the end is marked played and the next one in the queue plays.
@@ -121,7 +139,15 @@ class PlaybackService : MediaLibraryService() {
             scope,
         )
         val queueRulesPlayer =
-            QueueRulesPlayer(this, player, app.queuePlayer, app.repository, scope, library::sessionQueueItem)
+            QueueRulesPlayer(
+                this,
+                player,
+                app.queuePlayer,
+                app.repository,
+                app.settingsPrefs,
+                scope,
+                library::sessionQueueItem,
+            )
         // As Media3 would make it, with the app's own cover and a size limit.
         val coverLoader = CacheBitmapLoader(
             CoverBitmapLoader(

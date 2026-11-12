@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
@@ -175,9 +176,10 @@ class CarLibrary(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
         when (parentId) {
-            ROOT_ID -> LibraryResult.ofItemList(listOf(queueFolder()), params)
+            ROOT_ID -> LibraryResult.ofItemList(CarActions.page(listOf(queueFolder()), page, pageSize), params)
             QUEUE_ID -> {
-                val items = repository.queue.first().map { episodeItem(it, browser.packageName) }
+                val items = CarActions.page(repository.queue.first(), page, pageSize)
+                    .map { episodeItem(it, browser.packageName) }
                 LibraryResult.ofItemList(items, params)
             }
             else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
@@ -266,10 +268,22 @@ class CarLibrary(
     /** A row of the session's playlist, which the car shows as its queue: like a row of the Queue list. */
     fun sessionQueueItem(item: QueueEpisode): MediaItem = episodeItem(item, CarActions.ANDROID_AUTO_PACKAGE)
 
-    // A queue row in the car: cover, episode and podcast.
+    // A queue row in the car: cover, episode and podcast, with a progress bar when it was partly played. The bar
+    // shows the position as it was when the car last got the queue: the car gets it again only when what it lists
+    // changes (see CarActions.sameCarQueue), not with every saved position, which would scroll its queue back to
+    // the top. Only the episode playing moves meanwhile, and the car shows its progress on the playing screen.
     private fun episodeItem(item: QueueEpisode, packageName: String): MediaItem {
         val cover = coverUris.of(item)
         coverUris.grantTo(packageName, cover)
+        val extras = Bundle()
+        val completion = CarActions.completion(item.episode.positionMs, item.episode.durationSeconds)
+        if (completion != null) {
+            extras.putInt(
+                MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
+                MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED,
+            )
+            extras.putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, completion)
+        }
         return MediaItem.Builder()
             .setMediaId(item.episode.id.toString())
             .setMediaMetadata(
@@ -280,6 +294,7 @@ class CarLibrary(
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+                    .setExtras(extras)
                     .build(),
             )
             .build()

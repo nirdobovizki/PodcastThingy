@@ -22,6 +22,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.db.QueueEpisode
+import com.nbdtech.podcastthingy.data.settings.AppSettings
+import com.nbdtech.podcastthingy.data.settings.SettingsPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -34,12 +36,15 @@ import kotlinx.coroutines.launch
  * the player itself only ever holds the loaded episode: choosing another episode there plays it like choosing it on
  * the phone.
  */
+private const val MILLIS_PER_SECOND = 1000L
+
 @OptIn(UnstableApi::class)
 class QueueRulesPlayer(
     private val context: Context,
     private val player: Player,
     private val queuePlayer: QueuePlayer,
     private val repository: PodcastRepository,
+    private val settingsPrefs: SettingsPrefs,
     private val scope: CoroutineScope,
     private val queueItem: (QueueEpisode) -> MediaItem,
 ) : ForwardingPlayer(player) {
@@ -63,7 +68,11 @@ class QueueRulesPlayer(
     private var queue: List<QueueEpisode> = emptyList()
     private var queueTimeline: QueueTimeline? = null
 
+    // The Skip forward and Skip backward settings, for rewind and fast forward.
+    private var settings = AppSettings()
+
     init {
+        scope.launch { settingsPrefs.settings.collect { settings = it } }
         scope.launch { queuePlayer.startingEpisodeId.collect { report(fromPlayer = false) } }
         scope.launch {
             repository.queue.distinctUntilChanged(CarActions::sameCarQueue).collect {
@@ -171,6 +180,21 @@ class QueueRulesPlayer(
             ?: return false
         scope.launch { queuePlayer.play(player, episodeId) }
         return true
+    }
+
+    // Rewind and fast forward from a headset or media keys skip by the Skip settings, like the Player's buttons and
+    // the car's custom actions, instead of the player's fixed amounts.
+    override fun getSeekBackIncrement(): Long = settings.skipBackSeconds * MILLIS_PER_SECOND
+
+    override fun getSeekForwardIncrement(): Long = settings.skipForwardSeconds * MILLIS_PER_SECOND
+
+    override fun seekBack() {
+        if (player.mediaItemCount > 0) player.seekTo((player.currentPosition - seekBackIncrement).coerceAtLeast(0))
+    }
+
+    // Past the end, the episode ends.
+    override fun seekForward() {
+        if (player.mediaItemCount > 0) player.seekTo(player.currentPosition + seekForwardIncrement)
     }
 
     override fun seekToNext() {

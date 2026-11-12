@@ -13,6 +13,9 @@ object CarActions {
     /** Android Auto, on the phone; the Desktop Head Unit connects through it too. */
     const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
 
+    private const val MILLIS_PER_SECOND = 1000L
+    private const val COMPLETE = 1.0
+
     /**
      * The custom actions in the order the Android Auto priority setting gives them; some head units show only the
      * first 3 (spec: Player, Android Auto constraints).
@@ -55,6 +58,27 @@ object CarActions {
         .filter { it.episode.coverPath == null && it.podcastCoverPath == null && it.podcastArtworkUrl != null }
         .map { it.episode.podcastId }
         .distinct()
+
+    /**
+     * How far an episode was played, from 0 to 1, for the progress bar on its row in the car. Null (no bar) when it
+     * wasn't started, or its feed gave no duration.
+     */
+    fun completion(positionMs: Long, durationSeconds: Long?): Double? {
+        if (durationSeconds == null || durationSeconds <= 0 || positionMs <= 0) return null
+        return (positionMs.toDouble() / (durationSeconds * MILLIS_PER_SECOND)).coerceAtMost(COMPLETE)
+    }
+
+    /**
+     * The part of [items] a browser asked for: page number [page], counted from 0, of [pageSize] items each. The car
+     * asks for everything at once (page 0 of the largest size).
+     */
+    fun <T> page(items: List<T>, page: Int, pageSize: Int): List<T> {
+        if (page < 0 || pageSize <= 0) return emptyList()
+        val from = page.toLong() * pageSize
+        if (from >= items.size) return emptyList()
+        val to = minOf(from + pageSize, items.size.toLong())
+        return items.subList(from.toInt(), to.toInt())
+    }
 
     // What a queue row in the car shows; the cover is the episode's, else the podcast's (see CoverUris).
     private data class CarRow(val episodeId: Long, val title: String, val podcastTitle: String, val covers: List<String?>)

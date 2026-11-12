@@ -22,7 +22,7 @@ Main screen. Available on both phone and Android Auto, with different control se
 
 - Podcast name, episode name, cover image
 - Prev / next episode (see Queue for exactly how each changes the queue). "Next" plays the second episode in the queue, leaving the current one in the queue (not marked played). "Prev" goes back to the previously played episode
-- Skip forward 30s / skip backward 10s (each independently configurable). Skipping forward past the end of the episode counts as playing it to the end; skipping backward past its beginning plays it from the start
+- Skip forward 30s / skip backward 10s (each independently configurable; a headset's or media keys' fast forward and rewind skip by the same amounts). Skipping forward past the end of the episode counts as playing it to the end; skipping backward past its beginning plays it from the start
 - Progress bar showing episode length and time remaining
 - Playback speed control — a single button that cycles through a fixed list: 1×, 1.5×, 2×, 2.5×, 3×. Speed is global, not per podcast
 - "Not interested" button (removes the episode from the queue and marks it as played)
@@ -101,7 +101,7 @@ Otherwise the queue changes only as follows; nothing else moves:
 
 **Android Auto constraints:**
 
-- The automatically-ordered list itself renders fine as a standard browsable list; tapping an item to jump to it is supported.
+- The automatically-ordered list itself renders fine as a standard browsable list; tapping an item to jump to it is supported. A partly played episode's row shows how far it was played, as of when the list was last sent to the car.
 - The queue view on the Android Auto playing screen shows the same whole queue, the current episode first; tapping an episode there plays it too.
 - No manual drag-to-reorder or swipe gestures — Android Auto list items only support tap-to-select plus, at most, one secondary action icon per row.
 - Visual richness is limited to icon + title + subtitle per row; there's no way to visually explain *why* an episode was reordered (e.g., pushed down for spacing or by Next) — Auto just shows the final order.
@@ -241,6 +241,7 @@ Everything in the app is local-only — no server-side component at all.
 
 - If there are no downloaded episodes, this is indicated clearly in the UI (e.g., empty queue/player state).
 - Missing episode file (detected while it is in the player): the player shows an error with two actions, "Download again" (manual re-download) and "Next episode". The file is never re-downloaded automatically. If detected while the episode is only in the queue, it is removed from the queue.
+- While connected to Android Auto, where those actions can't be used, an episode asked to play whose file is missing or can't be read is skipped like Next. If the next one can't be played either, playback stops there.
 
 ## Visual design
 
