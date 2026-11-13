@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.util.Xml
 import com.nbdtech.podcastthingy.data.PodcastRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,6 +104,12 @@ class OpmlImporter(
                 failed.add(feed.title)
             } catch (e: IllegalArgumentException) {
                 // OkHttp rejects URLs that aren't http or https.
+                failed.add(feed.title)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Anything else that goes wrong with one podcast: it's reported as failed and the others are still
+                // imported, instead of the import ending part way without saying so.
                 failed.add(feed.title)
             }
         }

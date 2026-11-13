@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import com.nbdtech.podcastthingy.data.PodcastRepository
 import com.nbdtech.podcastthingy.data.download.DownloadScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +96,12 @@ class BackupRestorer(
                 failed.add(podcast.title)
             } catch (e: IllegalArgumentException) {
                 // OkHttp rejects URLs that aren't http or https.
+                failed.add(podcast.title)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Anything else that goes wrong with one podcast: it's reported as failed and the others still
+                // restore, instead of the restore ending part way without saying so.
                 failed.add(podcast.title)
             }
         }

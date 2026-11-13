@@ -141,6 +141,9 @@ class SearchViewModel(private val repository: PodcastRepository) : ViewModel() {
                 FeedState.Error
             } catch (e: XmlPullParserException) {
                 FeedState.Error
+            } catch (e: IllegalArgumentException) {
+                // OkHttp rejects URLs that aren't http or https.
+                FeedState.Error
             }
             if (detail?.result == result) detail = DetailState(result, feed)
         }
