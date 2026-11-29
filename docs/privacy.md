@@ -2,7 +2,7 @@
 
 **Effective date:** October 29, 2026
 
-Podcast Thingy ("the app") is a podcast player for Android and Android Auto, developed by **[DEVELOPER NAME]** ("the developer"). This policy explains what information the app handles and where it goes.
+Podcast Thingy ("the app") is a podcast player for Android and Android Auto, developed by Nir Dobovizki ("the developer"). This policy explains what information the app handles and where it goes.
 
 ## The short version
 
@@ -65,4 +65,4 @@ If this policy changes, the updated version will be published at the same locati
 
 ## Contact
 
-Podcast Thingy is developed by **[DEVELOPER NAME]**. If you have questions about this policy or about your privacy in the app, contact: **[CONTACT EMAIL]**
+Podcast Thingy is developed by Nir Dobovizki. If you have questions about this policy or about your privacy in the app, contact: podcastthingy@nirdobovizki.com
